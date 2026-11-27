@@ -148,12 +148,8 @@
 
     .mobile-controls { display: none; }
     .mobile-controls button { border: 1px solid #87905d; background: #171c16e8; color: #f0dfab; box-shadow: 0 5px 18px #0006; touch-action: none; user-select: none; -webkit-user-select: none; }
-    .mobile-dpad { position: absolute; z-index: 3; left: 16px; bottom: 17px; display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(3, 48px); gap: 3px; }
-    .mobile-dpad button { border-radius: 12px; font-size: 20px; }
-    .mobile-dpad [data-key="w"] { grid-area: 1 / 2; }
-    .mobile-dpad [data-key="a"] { grid-area: 2 / 1; }
-    .mobile-dpad [data-key="s"] { grid-area: 2 / 2; }
-    .mobile-dpad [data-key="d"] { grid-area: 2 / 3; }
+    .mobile-joystick { position: absolute; z-index: 3; left: 18px; bottom: 18px; width: 126px; height: 126px; border: 2px solid #87905d99; border-radius: 50%; background: #171c16a8; box-shadow: 0 5px 18px #0006; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .joystick-knob { position: absolute; top: 50%; left: 50%; width: 52px; height: 52px; border: 2px solid #c9b96f; border-radius: 50%; background: #465038e8; box-shadow: 0 3px 12px #0008; transform: translate(-50%, -50%); pointer-events: none; }
     .mobile-actions { position: absolute; z-index: 3; right: 16px; bottom: 18px; display: grid; grid-template-columns: repeat(2, 62px); gap: 8px; }
     .mobile-actions button { min-height: 54px; padding: 5px; border-radius: 50%; font: 9px "DM Mono", monospace; }
     .mobile-actions button:first-child { grid-column: 2; grid-row: 1; }
@@ -244,7 +240,8 @@
       .notice { bottom: 38dvh; max-width: calc(100% - 20px); white-space: normal; text-align: center; }
     }
     @media (max-width: 420px) {
-      .mobile-dpad { left: 8px; bottom: 12px; grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(3, 42px); }
+      .mobile-joystick { left: 10px; bottom: 12px; width: 108px; height: 108px; }
+      .joystick-knob { width: 46px; height: 46px; }
       .mobile-actions { right: 8px; bottom: 15px; grid-template-columns: repeat(2, 54px); }
       .mobile-actions button { min-height: 48px; }
     }
@@ -341,14 +338,11 @@
       </aside>
 
       <div class="mobile-controls" aria-label="Touch controls">
-        <div class="mobile-dpad" aria-label="Move">
-          <button type="button" data-key="w" aria-label="Move up">▲</button>
-          <button type="button" data-key="a" aria-label="Move left">◀</button>
-          <button type="button" data-key="s" aria-label="Move down">▼</button>
-          <button type="button" data-key="d" aria-label="Move right">▶</button>
+        <div class="mobile-joystick" id="mobile-joystick" role="group" aria-label="Virtual joystick: drag to move">
+          <div class="joystick-knob"></div>
         </div>
         <div class="mobile-actions" aria-label="Actions">
-          <button type="button" data-action="run" data-key="Shift" aria-label="Run">RUN</button>
+          <button type="button" data-action="run" aria-label="Run">RUN</button>
           <button type="button" data-action="attack" aria-label="Attack">ATTACK</button>
           <button type="button" data-action="cast" aria-label="Cast ability">CAST</button>
           <button type="button" data-action="interact" aria-label="Interact or use tonic">USE<br>ITEM</button>
@@ -369,7 +363,7 @@
         </button>
         <button class="platform-choice" type="button" data-platform="mobile">
           <span aria-hidden="true">☝</span><strong>Mobile</strong>
-          <small>Use the on-screen directional pad and action buttons to play with touch.</small>
+          <small>Use the on-screen joystick and action buttons to play with touch.</small>
         </button>
       </div>
       <p class="start-foot">CHOOSE MOBILE FOR ON-SCREEN TOUCH CONTROLS</p>
@@ -960,6 +954,41 @@
         } else interact();
       }
 
+      const joystick = $("mobile-joystick");
+      let joystickPointer = null;
+      function moveJoystick(e) {
+        if (e.pointerId !== joystickPointer) return;
+        const rect = joystick.getBoundingClientRect();
+        const radius = (rect.width - joystick.querySelector(".joystick-knob").offsetWidth) / 2;
+        let x = e.clientX - (rect.left + rect.width / 2);
+        let y = e.clientY - (rect.top + rect.height / 2);
+        const length = Math.hypot(x, y);
+        if (length > radius) { x = x / length * radius; y = y / length * radius; }
+        joystick.querySelector(".joystick-knob").style.transform = `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`;
+        const horizontal = x / radius, vertical = y / radius;
+        state.keys.a = horizontal < -.25;
+        state.keys.d = horizontal > .25;
+        state.keys.w = vertical < -.25;
+        state.keys.s = vertical > .25;
+      }
+      function releaseJoystick(e) {
+        if (e && e.pointerId !== joystickPointer) return;
+        joystickPointer = null;
+        state.keys.w = state.keys.a = state.keys.s = state.keys.d = false;
+        joystick.querySelector(".joystick-knob").style.transform = "translate(-50%, -50%)";
+      }
+      joystick.addEventListener("pointerdown", (e) => {
+        if (!state.started || joystickPointer !== null) return;
+        e.preventDefault();
+        joystickPointer = e.pointerId;
+        joystick.setPointerCapture(e.pointerId);
+        moveJoystick(e);
+      });
+      joystick.addEventListener("pointermove", moveJoystick);
+      joystick.addEventListener("pointerup", releaseJoystick);
+      joystick.addEventListener("pointercancel", releaseJoystick);
+      joystick.addEventListener("lostpointercapture", releaseJoystick);
+
       document.addEventListener("keydown", (e) => {
         if (!state.started) return;
         if ([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();
@@ -970,7 +999,11 @@
         if (e.key.toLowerCase() === "e") interactAction();
       });
       document.addEventListener("keyup", (e) => { state.keys[e.key === "Shift" ? "Shift" : e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
-      window.addEventListener("blur", () => { state.keys = {}; document.querySelectorAll(".mobile-controls .is-pressed").forEach((button) => button.classList.remove("is-pressed")); });
+      window.addEventListener("blur", () => {
+        state.keys = {};
+        releaseJoystick();
+        document.querySelectorAll(".mobile-controls .is-pressed").forEach((button) => button.classList.remove("is-pressed"));
+      });
       scene.addEventListener("pointerdown", (e) => {
         if (!state.started) return;
         const rect = scene.getBoundingClientRect();
@@ -989,19 +1022,6 @@
         if (button.dataset.platform === "mobile") document.querySelector(".shell").classList.add("mobile-mode");
         $("start-screen").hidden = true;
       }));
-      document.querySelectorAll(".mobile-controls [data-key]").forEach((button) => {
-        const key = button.dataset.key;
-        const release = () => { state.keys[key] = false; button.classList.remove("is-pressed"); };
-        button.addEventListener("pointerdown", (e) => {
-          e.preventDefault();
-          if (!state.started) return;
-          button.setPointerCapture(e.pointerId);
-          state.keys[key] = true; button.classList.add("is-pressed");
-        });
-        button.addEventListener("pointerup", release);
-        button.addEventListener("pointercancel", release);
-        button.addEventListener("lostpointercapture", release);
-      });
       document.querySelectorAll(".mobile-controls [data-action]").forEach((button) => {
         button.addEventListener("pointerdown", (e) => {
           e.preventDefault();
