@@ -45,7 +45,7 @@
     .game-layout { display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 15px; align-items: start; }
     .game-column { min-width: 0; }
     .scene-frame { position: relative; aspect-ratio: 16 / 9; border: 1px solid #414a38; background: #243524; box-shadow: 0 18px 60px #0007; overflow: hidden; }
-    canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; }
+    #game { position: absolute; inset: 0; width: 100%; height: 100%; display: block; image-rendering: pixelated; shape-rendering: crispEdges; }
     .scene-label { position: absolute; top: 14px; left: 16px; pointer-events: none; text-shadow: 0 2px 6px #000; }
     .scene-label .eyebrow { color: #d7cd9b; font: 10px "DM Mono", monospace; letter-spacing: .16em; text-transform: uppercase; }
     .scene-label h2 { margin: 3px 0 0; font-size: clamp(17px, 2.3vw, 25px); letter-spacing: -.04em; }
@@ -170,7 +170,7 @@
     <div class="game-layout">
       <section class="game-column" aria-label="Game">
         <div class="scene-frame">
-          <canvas id="game" width="960" height="540" aria-label="MagicLand game world"></canvas>
+          <svg id="game" viewBox="0 0 960 540" preserveAspectRatio="xMidYMid meet" role="img" aria-label="MagicLand game world"></svg>
           <div class="scene-label">
             <div class="eyebrow">THE GREENWOLD · FRONTIER</div>
             <h2>Whispering Woods</h2>
@@ -252,10 +252,8 @@
   <script>
     (() => {
       "use strict";
-      const canvas = document.getElementById("game");
-      const ctx = canvas.getContext("2d");
-      ctx.imageSmoothingEnabled = false;
-      const W = canvas.width, H = canvas.height;
+      const scene = document.getElementById("game");
+      const W = 960, H = 540;
       const $ = (id) => document.getElementById(id);
       const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
       const rand = (min, max) => min + Math.random() * (max - min);
@@ -548,167 +546,155 @@
         });
       }
 
-      function drawWorld() {
-        ctx.fillStyle = "#38533a"; ctx.fillRect(0, 0, W, H);
-        for (let y = 0; y < H; y += 24) for (let x = 0; x < W; x += 24) {
-          ctx.fillStyle = ((x / 24 + y / 24) % 2 === 0) ? "#39563a" : "#3c593d";
-          ctx.fillRect(x, y, 24, 24);
-          ctx.fillStyle = "#496346"; ctx.fillRect(x + 4, y + 5, 2, 2);
-          ctx.fillStyle = "#304b34"; ctx.fillRect(x + 17, y + 15, 2, 2);
-        }
-        ctx.fillStyle = "#806c49";
-        ctx.fillRect(0, 332, W, 82); ctx.fillRect(426, 0, 96, H);
-        ctx.fillStyle = "#9c8558";
-        ctx.fillRect(0, 338, W, 2); ctx.fillRect(0, 405, W, 2);
-        ctx.fillRect(432, 0, 2, H); ctx.fillRect(514, 0, 2, H);
-        ctx.fillStyle = "#ad9663";
-        for (let x = 12; x < W; x += 42) ctx.fillRect(x, 355 + Math.sin(x) * 3, 13, 2);
-        for (let y = 16; y < H; y += 43) ctx.fillRect(452 + Math.sin(y) * 3, y, 2, 13);
-        for (const t of terrain) {
+      function treeSvg(x, y) {
+        return `<g transform="translate(${x} ${y})"><rect x="-9" y="18" width="19" height="7" fill="#253c2b"/><rect x="-4" y="6" width="9" height="21" fill="#684e38"/><rect x="-15" y="-10" width="30" height="24" fill="#28462f"/><rect x="-10" y="-20" width="21" height="17" fill="#28462f"/><rect x="-12" y="-9" width="8" height="8" fill="#3e613b"/><rect x="1" y="-17" width="7" height="7" fill="#3e613b"/><rect x="3" y="1" width="8" height="6" fill="#3e613b"/><rect x="-8" y="-14" width="3" height="3" fill="#74834d"/></g>`;
+      }
+
+      function initializeScene() {
+        const flowers = terrain.map((t) => {
           if (t.kind === "grass") {
-            ctx.fillStyle = ["#57764a", "#63824e", "#4d7048"][t.tone]; ctx.fillRect(t.x, t.y, 3, 6);
-            ctx.fillStyle = "#8b9b56"; ctx.fillRect(t.x - 2, t.y + 1, 2, 2);
-          } else {
-            ctx.fillStyle = "#6e8d55"; ctx.fillRect(t.x, t.y, 2, 6);
-            ctx.fillStyle = ["#dab77a", "#d18c94", "#d3d8ad"][t.tone]; ctx.fillRect(t.x - 1, t.y - 2, 3, 3);
+            const color = ["#57764a", "#63824e", "#4d7048"][t.tone];
+            return `<g fill="${color}"><rect x="${t.x}" y="${t.y}" width="3" height="6"/><rect x="${t.x - 2}" y="${t.y + 1}" width="2" height="2" fill="#8b9b56"/></g>`;
           }
-        }
-        drawTree(44, 115); drawTree(126, 111); drawTree(232, 72); drawTree(337, 128); drawTree(672, 95); drawTree(867, 118);
-        drawTree(61, 460); drawTree(201, 467); drawTree(349, 473); drawTree(602, 469); drawTree(769, 464); drawTree(919, 460);
-        drawTree(685, 308); drawTree(861, 300); drawTree(799, 378); drawTree(308, 278);
-        drawCamp();
-        drawNpc();
-        drawDrops();
-        drawBolts();
-        drawEnemies();
-        drawPlayer();
-        drawEffects();
-        if (state.boss) drawBossBar();
+          const color = ["#dab77a", "#d18c94", "#d3d8ad"][t.tone];
+          return `<g><rect x="${t.x}" y="${t.y}" width="2" height="6" fill="#6e8d55"/><rect x="${t.x - 1}" y="${t.y - 2}" width="3" height="3" fill="${color}"/></g>`;
+        }).join("");
+        const trees = [
+          [44,115],[126,111],[232,72],[337,128],[672,95],[867,118],
+          [61,460],[201,467],[349,473],[602,469],[769,464],[919,460],
+          [685,308],[861,300],[799,378],[308,278]
+        ].map(([x, y]) => treeSvg(x, y)).join("");
+        scene.innerHTML = `<defs>
+          <pattern id="forest-floor" width="48" height="48" patternUnits="userSpaceOnUse">
+            <rect width="48" height="48" fill="#39563a"/>
+            <rect x="24" width="24" height="24" fill="#3c593d"/>
+            <rect y="24" width="24" height="24" fill="#3c593d"/>
+            <rect x="4" y="5" width="2" height="2" fill="#496346"/>
+            <rect x="17" y="15" width="2" height="2" fill="#304b34"/>
+            <rect x="35" y="31" width="2" height="2" fill="#496346"/>
+            <rect x="29" y="8" width="2" height="2" fill="#304b34"/>
+          </pattern>
+        </defs>
+        <rect width="960" height="540" fill="url(#forest-floor)"/>
+        <path d="M0 332h960v82H0zM426 0h96v540h-96z" fill="#806c49"/>
+        <path d="M0 338h960M0 405h960M432 0v540M514 0v540" fill="none" stroke="#9c8558" stroke-width="2"/>
+        <path d="${Array.from({length:23},(_,i)=>`M${12+i*42} ${355+Math.sin(12+i*42)*3}h13`).join("")} ${Array.from({length:13},(_,i)=>`M${452+Math.sin(16+i*43)*3} ${16+i*43}v13`).join("")}" fill="none" stroke="#ad9663" stroke-width="2"/>
+        ${flowers}
+        ${trees}
+        <g>
+          <rect x="37" y="327" width="143" height="111" fill="#273b2c"/>
+          <rect x="48" y="340" width="82" height="69" fill="#766447"/>
+          <path d="M48 341h82M48 407h82" stroke="#ac9561" stroke-width="3"/>
+          <rect x="76" y="353" width="35" height="40" fill="#8a563d"/>
+          <rect x="72" y="350" width="43" height="6" fill="#d2b778"/>
+          <rect x="147" y="372" width="15" height="13" fill="#484331"/>
+          <path d="M152 373v-12h6v12m-9-7-2 7m13-6 2 6" fill="none" stroke="#e7a54f" stroke-width="3"/>
+          <path d="M141 386h27" stroke="#877453" stroke-width="3"/>
+        </g>
+        <g id="dynamic-layer"></g>`;
       }
-      function drawTree(x, y) {
-        ctx.fillStyle = "#253c2b"; ctx.fillRect(x - 9, y + 18, 19, 7);
-        ctx.fillStyle = "#684e38"; ctx.fillRect(x - 4, y + 6, 9, 21);
-        ctx.fillStyle = "#28462f"; ctx.fillRect(x - 15, y - 10, 30, 24); ctx.fillRect(x - 10, y - 20, 21, 17);
-        ctx.fillStyle = "#3e613b"; ctx.fillRect(x - 12, y - 9, 8, 8); ctx.fillRect(x + 1, y - 17, 7, 7); ctx.fillRect(x + 3, y + 1, 8, 6);
-        ctx.fillStyle = "#74834d"; ctx.fillRect(x - 8, y - 14, 3, 3);
-      }
-      function drawCamp() {
-        ctx.fillStyle = "#273b2c"; ctx.fillRect(37, 327, 143, 111);
-        ctx.fillStyle = "#766447"; ctx.fillRect(48, 340, 82, 69);
-        ctx.fillStyle = "#ac9561"; ctx.fillRect(48, 340, 82, 3); ctx.fillRect(48, 406, 82, 3);
-        ctx.fillStyle = "#8a563d"; ctx.fillRect(76, 353, 35, 40);
-        ctx.fillStyle = "#d2b778"; ctx.fillRect(72, 350, 43, 6);
-        ctx.fillStyle = "#484331"; ctx.fillRect(147, 372, 15, 13);
-        ctx.fillStyle = "#e7a54f"; ctx.fillRect(152, 361, 6, 12); ctx.fillRect(149, 366, 2, 7); ctx.fillRect(160, 367, 2, 6);
-        ctx.fillStyle = "#877453"; ctx.fillRect(141, 385, 27, 3);
-      }
-      function drawNpc() {
+
+      function npcSvg() {
         const { x, y } = state.npc;
-        ctx.fillStyle = "#2a3629"; ctx.fillRect(x - 12, y + 16, 25, 5);
-        ctx.fillStyle = "#7a503c"; ctx.fillRect(x - 8, y - 4, 16, 21);
-        ctx.fillStyle = "#d7b585"; ctx.fillRect(x - 6, y - 16, 12, 12);
-        ctx.fillStyle = "#4e4936"; ctx.fillRect(x - 8, y - 18, 16, 5); ctx.fillRect(x - 5, y - 22, 10, 5);
-        ctx.fillStyle = "#44392e"; ctx.fillRect(x + 1, y - 11, 2, 2);
-        ctx.fillStyle = "#d2b774"; ctx.fillRect(x + 9, y - 7, 10, 2); ctx.fillRect(x + 17, y - 11, 2, 6);
-        if (distance(player, state.npc) < 90) {
-          ctx.fillStyle = "#191d18"; ctx.fillRect(x - 25, y - 43, 50, 16);
-          ctx.fillStyle = "#efcf7e"; ctx.font = "9px monospace"; ctx.textAlign = "center"; ctx.fillText("E  TALK", x, y - 32);
+        const prompt = distance(player, state.npc) < 90
+          ? `<rect x="${x-25}" y="${y-43}" width="50" height="16" fill="#191d18"/><text x="${x}" y="${y-32}" fill="#efcf7e" font-size="9" text-anchor="middle">E  TALK</text>`
+          : "";
+        return `<g shape-rendering="crispEdges">
+          <rect x="${x-12}" y="${y+16}" width="25" height="5" fill="#2a3629"/>
+          <rect x="${x-8}" y="${y-4}" width="16" height="21" fill="#7a503c"/>
+          <rect x="${x-6}" y="${y-16}" width="12" height="12" fill="#d7b585"/>
+          <path d="M${x-8} ${y-13}h16v-5h-16zm3-5v-4h10v4" fill="#4e4936"/>
+          <rect x="${x+1}" y="${y-11}" width="2" height="2" fill="#44392e"/>
+          <path d="M${x+9} ${y-7}h10v-4h2v10h-2v-4h-10" fill="#d2b774"/>
+          ${prompt}
+        </g>`;
+      }
+
+      function dropSvg(d) {
+        const bob = Math.sin(state.time * 4 + d.bob) * 3;
+        const prompt = distance(player, d) < 42
+          ? `<rect x="${d.x-22}" y="${d.y-25+bob}" width="44" height="13" fill="#151912"/><text x="${d.x}" y="${d.y-16+bob}" fill="#efd989" font-size="8" text-anchor="middle">E  PICK UP</text>`
+          : "";
+        return `<g shape-rendering="crispEdges"><rect x="${d.x-7}" y="${d.y-5+bob}" width="15" height="12" fill="#47381f"/><rect x="${d.x-5}" y="${d.y-7+bob}" width="10" height="9" fill="#efc76d"/><rect x="${d.x-2}" y="${d.y-5+bob}" width="3" height="3" fill="#fff1bd"/>${prompt}</g>`;
+      }
+
+      function playerSvg() {
+        if (player.invuln > 0 && Math.floor(state.time * 18) % 2 === 0) return "";
+        const x = Math.round(player.x), y = Math.round(player.y), f = player.facing;
+        return `<g shape-rendering="crispEdges">
+          <rect x="${x-11}" y="${y+14}" width="23" height="6" fill="#25372a"/>
+          <rect x="${x-8}" y="${y-13}" width="16" height="14" fill="#d0b77d"/>
+          <rect x="${x-6}" y="${y-19}" width="12" height="9" fill="#d8c49b"/>
+          <path d="M${x-7} ${y-16}h14v-5h-14zm2-5v-4h10v4" fill="#463a32"/>
+          <rect x="${x+f*3}" y="${y-15}" width="2" height="2" fill="#26261e"/>
+          <rect x="${x-9}" y="${y-4}" width="18" height="17" fill="#537d75"/>
+          <rect x="${x-7}" y="${y-3}" width="4" height="13" fill="#7aa99a"/>
+          <rect x="${x-9}" y="${y+2}" width="18" height="3" fill="#c8ac72"/>
+          <rect x="${x-8}" y="${y+12}" width="6" height="6" fill="#4c4940"/><rect x="${x+2}" y="${y+12}" width="6" height="6" fill="#4c4940"/>
+          <rect x="${x+(f<0?-12:9)}" y="${y-2}" width="3" height="18" fill="#6f5136"/>
+          <rect x="${x+(f<0?-12:10)}" y="${y-7}" width="2" height="26" fill="#bd9a65"/>
+        </g>`;
+      }
+
+      function enemySvg(e) {
+        const x = Math.round(e.x), y = Math.round(e.y), opacity = e.flash > 0 ? .55 : 1;
+        let body;
+        if (e.type === "slime") {
+          body = `<rect x="${x-e.r}" y="${y+e.r-3}" width="${e.r*2}" height="5" fill="#243729"/><rect x="${x-e.r+2}" y="${y-5}" width="${e.r*2-4}" height="${e.r}" fill="${e.color}"/><rect x="${x-e.r+5}" y="${y-9}" width="${e.r*2-10}" height="6" fill="${e.color}"/><path d="M${x-5} ${y-1}h3v3h-3zm8 0h3v3h-3z" fill="#d9e8a4"/><path d="M${x-4} ${y+5}h9v2h-9z" fill="#34482f"/>`;
+        } else if (e.type === "wisp") {
+          body = `<path d="M${x-7} ${y-9}h15v6h4v12h-4v-3h-3v7h-7v-7h-4v3h-5V${y-3}h4z" fill="#9dbde5"/><path d="M${x-4} ${y-5}h3v4h-3zm7 0h3v4h-3z" fill="#ecf6e1"/><path d="M${x-3} ${y+3}h7v2h-7z" fill="#566a90"/>`;
+        } else if (e.type === "brute") {
+          body = `<rect x="${x-14}" y="${y+14}" width="29" height="6" fill="#503e35"/><rect x="${x-12}" y="${y-13}" width="24" height="29" fill="${e.color}"/><rect x="${x-17}" y="${y-7}" width="6" height="14" fill="${e.color}"/><rect x="${x+11}" y="${y-7}" width="6" height="14" fill="${e.color}"/><path d="M${x-8} ${y-19}h5v9h-5zm12 0h5v9h-5z" fill="#d8bc8a"/><path d="M${x-7} ${y-5}h4v3h-4zm11 0h4v3h-4z" fill="#f3d9a1"/>`;
+        } else {
+          body = `<rect x="${x-22}" y="${y+22}" width="45" height="7" fill="#403352"/><rect x="${x-24}" y="${y-17}" width="48" height="42" fill="#634780"/><rect x="${x-20}" y="${y-21}" width="40" height="35" fill="${e.color}"/><rect x="${x-28}" y="${y-8}" width="7" height="24" fill="${e.color}"/><rect x="${x+21}" y="${y-8}" width="7" height="24" fill="${e.color}"/><path d="M${x-13} ${y-28}h8v13h-8zm19 0h8v13h-8z" fill="#d2b1ed"/><path d="M${x-11} ${y-9}h6v5h-6zm16 0h6v5h-6z" fill="#f2df9e"/><path d="M${x-5} ${y+5}h11v3h-11z" fill="#362b41"/>`;
         }
+        const barWidth = e.type === "boss" ? 46 : 26;
+        const health = e.hp < e.maxHp || e.type === "boss"
+          ? `<rect x="${x-barWidth/2}" y="${y-e.r-15}" width="${barWidth}" height="4" fill="#1a1b17"/><rect x="${x-barWidth/2}" y="${y-e.r-15}" width="${barWidth*Math.max(0,e.hp/e.maxHp)}" height="4" fill="${e.type === "boss" ? "#d39be9" : "#d87667"}"/>`
+          : "";
+        return `<g opacity="${opacity}" shape-rendering="crispEdges">${body}${health}</g>`;
       }
-      function drawDrops() {
-        for (const d of state.drops) {
-          const bob = Math.sin(state.time * 4 + d.bob) * 3;
-          ctx.fillStyle = "#47381f"; ctx.fillRect(d.x - 7, d.y - 5 + bob, 15, 12);
-          ctx.fillStyle = "#efc76d"; ctx.fillRect(d.x - 5, d.y - 7 + bob, 10, 9);
-          ctx.fillStyle = "#fff1bd"; ctx.fillRect(d.x - 2, d.y - 5 + bob, 3, 3);
-          if (distance(player, d) < 42) {
-            ctx.fillStyle = "#151912"; ctx.fillRect(d.x - 22, d.y - 25 + bob, 44, 13);
-            ctx.fillStyle = "#efd989"; ctx.font = "8px monospace"; ctx.textAlign = "center"; ctx.fillText("E  PICK UP", d.x, d.y - 16 + bob);
-          }
+
+      function boltSvg(b) {
+        return `<g shape-rendering="crispEdges"><rect x="${b.x-4}" y="${b.y-4}" width="9" height="9" fill="${b.color}"/><rect x="${b.x-1}" y="${b.y-2}" width="4" height="4" fill="#fff1cc"/></g>`;
+      }
+
+      function effectSvg(fx) {
+        const progress = 1 - fx.life / fx.max;
+        if (fx.type === "swing") {
+          return `<path d="M12 -14h27v3H23v4H12z" fill="#ffe09a" opacity="${1-progress}" transform="translate(${fx.x} ${fx.y}) rotate(${fx.angle*180/Math.PI})"/>`;
         }
-      }
-      function drawPlayer() {
-        const blink = player.invuln > 0 && Math.floor(state.time * 18) % 2 === 0;
-        if (blink) return;
-        const x = Math.round(player.x), y = Math.round(player.y);
-        ctx.fillStyle = "#25372a"; ctx.fillRect(x - 11, y + 14, 23, 6);
-        ctx.fillStyle = "#d0b77d"; ctx.fillRect(x - 8, y - 13, 16, 14);
-        ctx.fillStyle = "#d8c49b"; ctx.fillRect(x - 6, y - 19, 12, 9);
-        ctx.fillStyle = "#463a32"; ctx.fillRect(x - 7, y - 21, 14, 5); ctx.fillRect(x - 5, y - 24, 10, 4);
-        ctx.fillStyle = "#26261e"; ctx.fillRect(x + player.facing * 3, y - 15, 2, 2);
-        ctx.fillStyle = "#537d75"; ctx.fillRect(x - 9, y - 4, 18, 17);
-        ctx.fillStyle = "#7aa99a"; ctx.fillRect(x - 7, y - 3, 4, 13);
-        ctx.fillStyle = "#c8ac72"; ctx.fillRect(x - 9, y + 2, 18, 3);
-        ctx.fillStyle = "#4c4940"; ctx.fillRect(x - 8, y + 12, 6, 6); ctx.fillRect(x + 2, y + 12, 6, 6);
-        ctx.fillStyle = "#6f5136"; ctx.fillRect(x + player.facing * 9, y - 2, player.facing * 3, 18);
-        ctx.fillStyle = "#bd9a65"; ctx.fillRect(x + player.facing * 10, y - 7, 2, 26);
-      }
-      function drawEnemies() {
-        for (const e of state.enemies) {
-          const x = Math.round(e.x), y = Math.round(e.y);
-          if (e.flash > 0) ctx.globalAlpha = .5;
-          if (e.type === "slime") {
-            ctx.fillStyle = "#243729"; ctx.fillRect(x - e.r, y + e.r - 3, e.r * 2, 5);
-            ctx.fillStyle = e.color; ctx.fillRect(x - e.r + 2, y - 5, e.r * 2 - 4, e.r);
-            ctx.fillRect(x - e.r + 5, y - 9, e.r * 2 - 10, 6);
-            ctx.fillStyle = "#d9e8a4"; ctx.fillRect(x - 5, y - 1, 3, 3); ctx.fillRect(x + 3, y - 1, 3, 3);
-            ctx.fillStyle = "#34482f"; ctx.fillRect(x - 4, y + 5, 9, 2);
-          } else if (e.type === "wisp") {
-            ctx.fillStyle = "#9dbde5"; ctx.fillRect(x - 7, y - 9, 15, 17); ctx.fillRect(x - 11, y - 3, 5, 12); ctx.fillRect(x + 8, y - 3, 5, 12);
-            ctx.fillStyle = "#ecf6e1"; ctx.fillRect(x - 4, y - 5, 3, 4); ctx.fillRect(x + 3, y - 5, 3, 4);
-            ctx.fillStyle = "#566a90"; ctx.fillRect(x - 3, y + 3, 7, 2);
-          } else if (e.type === "brute") {
-            ctx.fillStyle = "#503e35"; ctx.fillRect(x - 14, y + 14, 29, 6);
-            ctx.fillStyle = e.color; ctx.fillRect(x - 12, y - 13, 24, 29); ctx.fillRect(x - 17, y - 7, 6, 14); ctx.fillRect(x + 11, y - 7, 6, 14);
-            ctx.fillStyle = "#d8bc8a"; ctx.fillRect(x - 8, y - 19, 5, 9); ctx.fillRect(x + 4, y - 19, 5, 9);
-            ctx.fillStyle = "#f3d9a1"; ctx.fillRect(x - 7, y - 5, 4, 3); ctx.fillRect(x + 4, y - 5, 4, 3);
-          } else {
-            ctx.fillStyle = "#403352"; ctx.fillRect(x - 22, y + 22, 45, 7);
-            ctx.fillStyle = "#634780"; ctx.fillRect(x - 24, y - 17, 48, 42);
-            ctx.fillStyle = e.color; ctx.fillRect(x - 20, y - 21, 40, 35); ctx.fillRect(x - 28, y - 8, 7, 24); ctx.fillRect(x + 21, y - 8, 7, 24);
-            ctx.fillStyle = "#d2b1ed"; ctx.fillRect(x - 13, y - 28, 8, 13); ctx.fillRect(x + 6, y - 28, 8, 13);
-            ctx.fillStyle = "#f2df9e"; ctx.fillRect(x - 11, y - 9, 6, 5); ctx.fillRect(x + 5, y - 9, 6, 5);
-            ctx.fillStyle = "#362b41"; ctx.fillRect(x - 5, y + 5, 11, 3);
-          }
-          ctx.globalAlpha = 1;
-          if (e.hp < e.maxHp || e.type === "boss") {
-            const bw = e.type === "boss" ? 46 : 26;
-            ctx.fillStyle = "#1a1b17"; ctx.fillRect(x - bw / 2, y - e.r - 15, bw, 4);
-            ctx.fillStyle = e.type === "boss" ? "#d39be9" : "#d87667"; ctx.fillRect(x - bw / 2, y - e.r - 15, bw * Math.max(0, e.hp / e.maxHp), 4);
-          }
+        if (fx.type === "nova") {
+          return `<circle cx="${fx.x}" cy="${fx.y}" r="${22+progress*118}" fill="none" stroke="#a9dded" stroke-width="5" opacity="${(1-progress)*.75}"/>`;
         }
-      }
-      function drawBolts() {
-        for (const b of [...state.bolts, ...state.enemyBolts]) {
-          ctx.fillStyle = b.color; ctx.fillRect(b.x - 4, b.y - 4, 9, 9);
-          ctx.fillStyle = "#fff1cc"; ctx.fillRect(b.x - 1, b.y - 2, 4, 4);
+        if (fx.type === "cast") {
+          return `<path d="M${fx.x-12} ${fx.y-18}h24v3h-24zm7-7h10v3h-10z" fill="#d8bcff"/>`;
         }
-      }
-      function drawEffects() {
-        for (const fx of state.effects) {
-          const progress = 1 - fx.life / fx.max;
-          if (fx.type === "swing") {
-            ctx.save(); ctx.translate(fx.x, fx.y); ctx.rotate(fx.angle);
-            ctx.globalAlpha = 1 - progress; ctx.fillStyle = "#ffe09a"; ctx.fillRect(12, -14, 27, 3); ctx.fillRect(23, -10, 18, 3); ctx.restore(); ctx.globalAlpha = 1;
-          } else if (fx.type === "nova") {
-            ctx.globalAlpha = (1 - progress) * .75; ctx.strokeStyle = "#a9dded"; ctx.lineWidth = 5;
-            ctx.beginPath(); ctx.arc(fx.x, fx.y, 22 + progress * 118, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
-          } else if (fx.type === "cast") {
-            ctx.fillStyle = "#d8bcff"; ctx.fillRect(fx.x - 12, fx.y - 18, 24, 3); ctx.fillRect(fx.x - 5, fx.y - 25, 10, 3);
-          } else if (fx.type === "burst" || fx.type === "sparkle") {
-            ctx.globalAlpha = 1 - progress; ctx.fillStyle = fx.color || "#efcf7e";
-            for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + progress * 2; ctx.fillRect(fx.x + Math.cos(a) * progress * 19, fx.y + Math.sin(a) * progress * 19, 4, 4); }
-            ctx.globalAlpha = 1;
-          } else if (fx.type === "hit") {
-            ctx.globalAlpha = 1 - progress; ctx.fillStyle = "#f3b4a1"; ctx.fillRect(fx.x - 10, fx.y - 24, 20, 3); ctx.globalAlpha = 1;
-          }
+        if (fx.type === "burst" || fx.type === "sparkle") {
+          const color = fx.color || "#efcf7e";
+          return `<g fill="${color}" opacity="${1-progress}">${Array.from({length:4},(_,i)=>{const a=i*Math.PI/2+progress*2;return `<rect x="${fx.x+Math.cos(a)*progress*19}" y="${fx.y+Math.sin(a)*progress*19}" width="4" height="4"/>`;}).join("")}</g>`;
         }
+        if (fx.type === "hit") return `<rect x="${fx.x-10}" y="${fx.y-24}" width="20" height="3" fill="#f3b4a1" opacity="${1-progress}"/>`;
+        return "";
       }
-      function drawBossBar() {
-        ctx.fillStyle = "#171b16d9"; ctx.fillRect(305, 505, 350, 22);
-        ctx.fillStyle = "#dfc3f0"; ctx.font = "10px monospace"; ctx.textAlign = "center"; ctx.fillText("WOODLAND WARDEN", 480, 501);
-        ctx.fillStyle = "#392e3c"; ctx.fillRect(317, 513, 326, 7);
-        ctx.fillStyle = "#bd8fce"; ctx.fillRect(317, 513, 326 * Math.max(0, state.boss.hp / state.boss.maxHp), 7);
+
+      function bossBarSvg() {
+        if (!state.boss) return "";
+        return `<g><rect x="305" y="505" width="350" height="22" fill="#171b16" fill-opacity=".85"/><text x="480" y="501" fill="#dfc3f0" font-family="monospace" font-size="10" text-anchor="middle">WOODLAND WARDEN</text><rect x="317" y="513" width="326" height="7" fill="#392e3c"/><rect x="317" y="513" width="${326*Math.max(0,state.boss.hp/state.boss.maxHp)}" height="7" fill="#bd8fce"/></g>`;
+      }
+
+      function drawWorld() {
+        const dynamic = [
+          npcSvg(),
+          ...state.drops.map(dropSvg),
+          ...state.bolts.map(boltSvg),
+          ...state.enemyBolts.map(boltSvg),
+          ...state.enemies.map(enemySvg),
+          playerSvg(),
+          ...state.effects.map(effectSvg),
+          bossBarSvg()
+        ].join("");
+        $("dynamic-layer").innerHTML = dynamic;
       }
 
       function update(dt) {
@@ -849,8 +835,8 @@
       });
       document.addEventListener("keyup", (e) => { state.keys[e.key === "Shift" ? "Shift" : e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
       window.addEventListener("blur", () => { state.keys = {}; });
-      canvas.addEventListener("pointerdown", (e) => {
-        const rect = canvas.getBoundingClientRect();
+      scene.addEventListener("pointerdown", (e) => {
+        const rect = scene.getBoundingClientRect();
         const x = (e.clientX - rect.left) / rect.width * W, y = (e.clientY - rect.top) / rect.height * H;
         const angle = Math.atan2(y - player.y, x - player.x);
         player.facing = Math.cos(angle) < 0 ? -1 : 1;
@@ -862,6 +848,7 @@
 
       // The scout points out the king's marker: stand beside the tent and press E.
       $("scene-caption").textContent = "The king's map ends here. Your story doesn't.";
+      initializeScene();
       spawnWave();
       updateUI();
       requestAnimationFrame(frame);
