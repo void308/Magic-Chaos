@@ -132,6 +132,36 @@
     .toast { position: fixed; z-index: 10; top: 22px; left: 50%; transform: translate(-50%, -12px); padding: 10px 16px; background: #23291f; border: 1px solid #87905d; color: #efe3b3; font: 11px "DM Mono", monospace; opacity: 0; pointer-events: none; transition: .2s; }
     .toast.show { transform: translate(-50%, 0); opacity: 1; }
 
+    .start-screen { position: fixed; z-index: 20; inset: 0; display: grid; place-items: center; overflow-y: auto; padding: 20px; background: #0c100def; backdrop-filter: blur(8px); }
+    .start-screen[hidden] { display: none; }
+    .start-panel { width: min(660px, 100%); padding: clamp(22px, 5vw, 40px); border: 1px solid #586244; background: #191e18; box-shadow: 0 24px 100px #000b; text-align: center; }
+    .start-panel .modal-kicker { color: var(--gold); }
+    .start-panel h2 { margin: 8px 0 7px; font-size: clamp(27px, 6vw, 42px); letter-spacing: -.05em; }
+    .start-panel > p { margin: 0; color: #a6a790; font-size: 13px; }
+    .platform-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 24px; }
+    .platform-choice { min-height: 150px; padding: 18px; border: 1px solid #48513d; background: #22281f; cursor: pointer; text-align: left; transition: transform .15s, border-color .15s, background .15s; }
+    .platform-choice:hover, .platform-choice:focus-visible { transform: translateY(-3px); border-color: var(--gold); background: #2b3023; outline: none; }
+    .platform-choice > span { display: block; color: var(--gold); font-size: 24px; }
+    .platform-choice strong { display: block; margin: 10px 0 4px; font-size: 17px; }
+    .platform-choice small { color: #aaa991; font-size: 11px; line-height: 1.5; }
+    .start-foot { margin-top: 17px !important; color: #777e6c !important; font: 10px "DM Mono", monospace; }
+
+    .mobile-controls { display: none; }
+    .mobile-controls button { border: 1px solid #87905d; background: #171c16e8; color: #f0dfab; box-shadow: 0 5px 18px #0006; touch-action: none; user-select: none; -webkit-user-select: none; }
+    .mobile-dpad { position: absolute; z-index: 3; left: 16px; bottom: 17px; display: grid; grid-template-columns: repeat(3, 48px); grid-template-rows: repeat(3, 48px); gap: 3px; }
+    .mobile-dpad button { border-radius: 12px; font-size: 20px; }
+    .mobile-dpad [data-key="w"] { grid-area: 1 / 2; }
+    .mobile-dpad [data-key="a"] { grid-area: 2 / 1; }
+    .mobile-dpad [data-key="s"] { grid-area: 2 / 2; }
+    .mobile-dpad [data-key="d"] { grid-area: 2 / 3; }
+    .mobile-actions { position: absolute; z-index: 3; right: 16px; bottom: 18px; display: grid; grid-template-columns: repeat(2, 62px); gap: 8px; }
+    .mobile-actions button { min-height: 54px; padding: 5px; border-radius: 50%; font: 9px "DM Mono", monospace; }
+    .mobile-actions button:first-child { grid-column: 2; grid-row: 1; }
+    .mobile-actions button:nth-child(2) { grid-column: 1; grid-row: 2; }
+    .mobile-actions button:nth-child(3) { grid-column: 2; grid-row: 2; }
+    .mobile-actions button:nth-child(4) { grid-column: 1; grid-row: 1; }
+    .mobile-controls button:active, .mobile-controls button.is-pressed { background: #465038; border-color: var(--gold); }
+
     @media (max-width: 900px) {
       .shell { padding: 16px; }
       .game-layout { grid-template-columns: 1fr; }
@@ -213,6 +243,13 @@
       kbd { min-width: 17px; padding: 1px 3px; font-size: 8px; }
       .notice { bottom: 38dvh; max-width: calc(100% - 20px); white-space: normal; text-align: center; }
     }
+    @media (max-width: 420px) {
+      .mobile-dpad { left: 8px; bottom: 12px; grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(3, 42px); }
+      .mobile-actions { right: 8px; bottom: 15px; grid-template-columns: repeat(2, 54px); }
+      .mobile-actions button { min-height: 48px; }
+    }
+    .shell.mobile-mode .controls { display: none; }
+    .shell.mobile-mode .mobile-controls { display: block; }
   </style>
 </head>
 <body>
@@ -302,8 +339,42 @@
           <p class="quest-desc" id="ability-desc" style="margin-top:10px">A quick bolt of raw magic. Seek a target, then let it fly.</p>
         </section>
       </aside>
+
+      <div class="mobile-controls" aria-label="Touch controls">
+        <div class="mobile-dpad" aria-label="Move">
+          <button type="button" data-key="w" aria-label="Move up">▲</button>
+          <button type="button" data-key="a" aria-label="Move left">◀</button>
+          <button type="button" data-key="s" aria-label="Move down">▼</button>
+          <button type="button" data-key="d" aria-label="Move right">▶</button>
+        </div>
+        <div class="mobile-actions" aria-label="Actions">
+          <button type="button" data-action="run" data-key="Shift" aria-label="Run">RUN</button>
+          <button type="button" data-action="attack" aria-label="Attack">ATTACK</button>
+          <button type="button" data-action="cast" aria-label="Cast ability">CAST</button>
+          <button type="button" data-action="interact" aria-label="Interact or use tonic">USE<br>ITEM</button>
+        </div>
+      </div>
     </div>
   </main>
+
+  <div class="start-screen" id="start-screen">
+    <section class="start-panel" aria-labelledby="start-title">
+      <div class="modal-kicker">THE GREENWOLD · FRONTIER</div>
+      <h2 id="start-title">How will you play?</h2>
+      <p>Choose your controls to begin the King's Errand.</p>
+      <div class="platform-grid">
+        <button class="platform-choice" type="button" data-platform="pc">
+          <span aria-hidden="true">⌨</span><strong>PC</strong>
+          <small>Move with WASD or arrow keys. Use the keyboard and mouse for actions.</small>
+        </button>
+        <button class="platform-choice" type="button" data-platform="mobile">
+          <span aria-hidden="true">☝</span><strong>Mobile</strong>
+          <small>Use the on-screen directional pad and action buttons to play with touch.</small>
+        </button>
+      </div>
+      <p class="start-foot">CHOOSE MOBILE FOR ON-SCREEN TOUCH CONTROLS</p>
+    </section>
+  </div>
 
   <div class="modal-backdrop" id="modal-backdrop" hidden>
     <section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"></section>
@@ -322,7 +393,7 @@
       const player = { x: 480, y: 318, r: 12, hp: 100, maxHp: 100, mana: 60, maxMana: 60, stamina: 100, damage: 20, speed: 128, invuln: 0, facing: 1 };
       const state = {
         wave: 1, waveKills: 0, kills: 0, coins: 12, time: 0, elapsed: 0, enemies: [], bolts: [], enemyBolts: [], effects: [], drops: [],
-        keys: {}, last: 0, spawnLeft: 0, spawned: 0, goal: 5, intermission: false, modalPaused: false, dead: false,
+        keys: {}, last: 0, spawnLeft: 0, spawned: 0, goal: 5, intermission: false, modalPaused: false, dead: false, started: false,
         attackCd: 0, abilityCd: 0, abilities: ["spark"], abilityLevel: { spark: 1, frost: 0, blink: 0 },
         selectedAbility: "spark", stickLevel: 1, armor: 0, regenLevel: 0, potionCount: 0, questKills: 0,
         questComplete: false, questClaimed: false, craftCount: 0, boss: null, npc: { x: 116, y: 354 },
@@ -446,7 +517,7 @@
       }
 
       function attack() {
-        if (state.dead || state.intermission || state.attackCd > 0) return;
+        if (!state.started || state.dead || state.intermission || state.modalPaused || state.attackCd > 0) return;
         state.attackCd = .43;
         const target = nearestEnemy(75);
         const dir = target ? Math.atan2(target.y - player.y, target.x - player.x) : (player.facing > 0 ? 0 : Math.PI);
@@ -467,7 +538,7 @@
       }
 
       function castAbility() {
-        if (state.dead || state.intermission) return;
+        if (!state.started || state.dead || state.intermission || state.modalPaused) return;
         const ability = state.selectedAbility, data = abilityData[ability];
         if (state.abilityCd > 0) { showNotice(`ABILITY RECHARGING · ${state.abilityCd.toFixed(1)}s`); return; }
         if (player.mana < data.cost) { showNotice("NOT ENOUGH MANA"); return; }
@@ -759,7 +830,7 @@
       }
 
       function update(dt) {
-        if (state.dead || state.intermission || state.modalPaused) return;
+        if (!state.started || state.dead || state.intermission || state.modalPaused) return;
         state.time += dt;
         state.elapsed += dt;
         state.attackCd = Math.max(0, state.attackCd - dt);
@@ -882,21 +953,26 @@
         requestAnimationFrame(frame);
       }
 
+      function interactAction() {
+        if (!state.started || state.dead || state.intermission || state.modalPaused) return;
+        if (state.potionCount > 0 && player.hp < player.maxHp - 2) {
+          player.hp = Math.min(player.maxHp, player.hp + 45); state.potionCount--; toast("Healing tonic used."); updateUI();
+        } else interact();
+      }
+
       document.addEventListener("keydown", (e) => {
+        if (!state.started) return;
         if ([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();
         if (e.repeat && (e.key === " " || e.key.toLowerCase() === "e" || e.key.toLowerCase() === "q")) return;
         state.keys[e.key === "Shift" ? "Shift" : e.key.length === 1 ? e.key.toLowerCase() : e.key] = true;
         if (e.key === " ") attack();
         if (e.key.toLowerCase() === "q") castAbility();
-        if (e.key.toLowerCase() === "e") {
-          if (state.potionCount > 0 && player.hp < player.maxHp - 2) {
-            player.hp = Math.min(player.maxHp, player.hp + 45); state.potionCount--; toast("Healing tonic used."); updateUI();
-          } else interact();
-        }
+        if (e.key.toLowerCase() === "e") interactAction();
       });
       document.addEventListener("keyup", (e) => { state.keys[e.key === "Shift" ? "Shift" : e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
-      window.addEventListener("blur", () => { state.keys = {}; });
+      window.addEventListener("blur", () => { state.keys = {}; document.querySelectorAll(".mobile-controls .is-pressed").forEach((button) => button.classList.remove("is-pressed")); });
       scene.addEventListener("pointerdown", (e) => {
+        if (!state.started) return;
         const rect = scene.getBoundingClientRect();
         const scale = Math.max(rect.width / W, rect.height / H);
         const x = (e.clientX - rect.left - (rect.width - W * scale) / 2) / scale;
@@ -908,6 +984,47 @@
       $("cast-button").addEventListener("click", castAbility);
       $("shop-open").addEventListener("click", openShop);
       $("craft-open").addEventListener("click", openCraft);
+      $("start-screen").querySelectorAll("[data-platform]").forEach((button) => button.addEventListener("click", () => {
+        state.started = true;
+        if (button.dataset.platform === "mobile") document.querySelector(".shell").classList.add("mobile-mode");
+        $("start-screen").hidden = true;
+      }));
+      document.querySelectorAll(".mobile-controls [data-key]").forEach((button) => {
+        const key = button.dataset.key;
+        const release = () => { state.keys[key] = false; button.classList.remove("is-pressed"); };
+        button.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          if (!state.started) return;
+          button.setPointerCapture(e.pointerId);
+          state.keys[key] = true; button.classList.add("is-pressed");
+        });
+        button.addEventListener("pointerup", release);
+        button.addEventListener("pointercancel", release);
+        button.addEventListener("lostpointercapture", release);
+      });
+      document.querySelectorAll(".mobile-controls [data-action]").forEach((button) => {
+        button.addEventListener("pointerdown", (e) => {
+          e.preventDefault();
+          if (!state.started) return;
+          const action = button.dataset.action;
+          if (action === "attack") attack();
+          if (action === "cast") castAbility();
+          if (action === "interact") interactAction();
+          if (action === "run") {
+            button.setPointerCapture(e.pointerId);
+            state.keys.Shift = true; button.classList.add("is-pressed");
+          }
+        });
+        if (button.dataset.action === "run") {
+          const release = () => {
+            state.keys.Shift = false;
+            button.classList.remove("is-pressed");
+          };
+          button.addEventListener("pointerup", release);
+          button.addEventListener("pointercancel", release);
+          button.addEventListener("lostpointercapture", release);
+        }
+      });
 
       // The scout points out the king's marker: stand beside the tent and press E.
       $("scene-caption").textContent = "The king's map ends here. Your story doesn't.";
