@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111511">
+  <title>MagicLand — The King's Errand</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+    :root {
+      color-scheme: dark;
+      --ink: #e8e4cf;
+      --muted: #9c9b82;
+      --panel: #191d18;
+      --panel-hi: #222820;
+      --line: #394235;
+      --gold: #efc76d;
+      --green: #a4d17e;
+      --purple: #c5a5ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #10130f;
+      color: var(--ink);
+      font: 14px/1.45 "Space Grotesk", sans-serif;
+    }
+
+    button { font: inherit; color: inherit; }
+
+    .shell { max-width: 1440px; margin: auto; padding: 22px 30px 32px; }
+    .topbar { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 17px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-mark { width: 38px; height: 38px; display: grid; place-items: center; background: #293421; border: 1px solid #536142; color: var(--gold); font-size: 22px; }
+    .brand h1 { margin: 0; font-size: 18px; letter-spacing: .13em; text-transform: uppercase; }
+    .brand p { margin: 1px 0 0; color: var(--muted); font: 10px "DM Mono", monospace; letter-spacing: .11em; text-transform: uppercase; }
+    .top-meta { display: flex; gap: 19px; align-items: center; color: var(--muted); font: 11px "DM Mono", monospace; }
+    .top-meta strong { color: var(--ink); font-weight: 500; }
+    .live-dot { display: inline-block; width: 7px; height: 7px; background: #9ed17a; border-radius: 50%; margin-right: 7px; box-shadow: 0 0 10px #9ed17a88; }
+
+    .game-layout { display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 15px; align-items: start; }
+    .game-column { min-width: 0; }
+    .scene-frame { position: relative; border: 1px solid #414a38; background: #243524; box-shadow: 0 18px 60px #0007; overflow: hidden; }
+    canvas { width: 100%; aspect-ratio: 16 / 9; display: block; image-rendering: pixelated; }
+    .scene-label { position: absolute; top: 14px; left: 16px; pointer-events: none; text-shadow: 0 2px 6px #000; }
+    .scene-label .eyebrow { color: #d7cd9b; font: 10px "DM Mono", monospace; letter-spacing: .16em; text-transform: uppercase; }
+    .scene-label h2 { margin: 3px 0 0; font-size: clamp(17px, 2.3vw, 25px); letter-spacing: -.04em; }
+    .scene-label p { margin: 2px 0; color: #d6d1bc; font-size: 11px; }
+    .wave-badge { position: absolute; right: 15px; top: 14px; padding: 7px 10px; background: #141912db; border: 1px solid #66744c; color: var(--gold); font: 11px "DM Mono", monospace; letter-spacing: .08em; }
+    .notice { position: absolute; left: 50%; bottom: 17px; transform: translateX(-50%); background: #111610de; border: 1px solid #738054; padding: 8px 13px; white-space: nowrap; color: #f0dfab; font: 11px "DM Mono", monospace; opacity: 0; transition: opacity .2s; pointer-events: none; }
+    .notice.show { opacity: 1; }
+
+    .hud { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, .8fr) minmax(0, 1fr); gap: 9px; margin-top: 10px; }
+    .hud-card, .side-card { border: 1px solid var(--line); background: var(--panel); }
+    .hud-card { min-height: 80px; padding: 11px 13px; }
+    .bar-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; margin-bottom: 6px; color: var(--muted); font: 10px "DM Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
+    .bar-head strong { color: var(--ink); font-weight: 500; letter-spacing: 0; }
+    .meter { height: 8px; background: #0e120e; border: 1px solid #303a2e; overflow: hidden; }
+    .meter + .bar-head { margin-top: 9px; }
+    .fill { height: 100%; transition: width .12s linear; }
+    .health-fill { background: #d97168; }
+    .mana-fill { background: #8d79df; }
+    .stamina-fill { background: #c2b85f; }
+    .resource-stack { display: grid; gap: 4px; }
+    .stat-pair { display: flex; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--muted); }
+    .stat-pair strong { color: var(--ink); font: 12px "DM Mono", monospace; }
+    .stat-icon { color: var(--gold); }
+
+    .side-column { display: grid; gap: 11px; }
+    .side-card { padding: 14px; }
+    .card-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+    .card-heading h3 { margin: 0; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; }
+    .card-heading span { color: var(--muted); font: 10px "DM Mono", monospace; }
+    .quest-icon { color: var(--gold); font-size: 18px; }
+    .quest-title { margin: 12px 0 4px; font-size: 14px; font-weight: 600; }
+    .quest-desc { margin: 0; color: #aaa991; font-size: 11px; line-height: 1.55; }
+    .quest-progress { height: 4px; background: #0e120e; margin: 12px 0 6px; }
+    .quest-progress div { height: 100%; width: 0; background: var(--gold); transition: width .3s; }
+    .quest-foot { display: flex; justify-content: space-between; color: var(--muted); font: 10px "DM Mono", monospace; }
+    .quest-foot .reward { color: var(--gold); }
+    .inventory-row { display: flex; align-items: center; gap: 10px; padding: 11px 0 3px; }
+    .item-icon { width: 36px; height: 36px; display: grid; place-items: center; flex: 0 0 auto; border: 1px solid #556143; background: #292f22; font-size: 19px; }
+    .item-info { min-width: 0; }
+    .item-info strong { display: block; font-size: 12px; }
+    .item-info span { color: var(--muted); font-size: 10px; }
+    .item-level { margin-left: auto; color: var(--gold); font: 10px "DM Mono", monospace; }
+    .side-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 11px; }
+    .action-btn { border: 1px solid #454d3c; background: #23291f; padding: 8px 6px; cursor: pointer; color: #d7d4be; font: 10px "DM Mono", monospace; transition: background .15s, border-color .15s; }
+    .action-btn:hover { border-color: #9d8b54; background: #303524; }
+    .ability-card { display: flex; align-items: center; gap: 11px; padding-top: 11px; }
+    .ability-glyph { width: 38px; height: 38px; flex: 0 0 auto; display: grid; place-items: center; color: #d5bdff; background: #332c4b; border: 1px solid #65548c; font-size: 20px; }
+    .ability-info { flex: 1; min-width: 0; }
+    .ability-info strong { display: block; font-size: 12px; }
+    .ability-info span { color: var(--muted); font: 10px "DM Mono", monospace; }
+    .cast-btn { border: 1px solid #725f9c; background: #342d49; padding: 7px 9px; color: #ddd0ff; cursor: pointer; font: 10px "DM Mono", monospace; }
+    .cast-btn:hover:not(:disabled) { background: #4a3e68; }
+    .cast-btn:disabled { opacity: .48; cursor: default; }
+
+    .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 18px; margin-top: 11px; padding: 10px 13px; border: 1px solid #30372d; background: #161a15; color: var(--muted); font-size: 10px; }
+    .control { display: flex; align-items: center; gap: 6px; }
+    kbd { min-width: 21px; padding: 2px 5px; border: 1px solid #4a5143; background: #252a22; color: #ddd9c5; text-align: center; font: 10px "DM Mono", monospace; }
+    .footer-note { margin: 12px 0 0; color: #747768; font: 10px "DM Mono", monospace; letter-spacing: .03em; }
+
+    .modal-backdrop { position: fixed; inset: 0; z-index: 5; display: grid; place-items: center; padding: 20px; background: #0c100ddc; backdrop-filter: blur(4px); }
+    .modal-backdrop[hidden] { display: none; }
+    .modal { width: min(680px, 100%); max-height: min(90vh, 760px); overflow: auto; padding: 22px; border: 1px solid #586244; background: #191e18; box-shadow: 0 24px 100px #000b; }
+    .modal-top { display: flex; justify-content: space-between; gap: 15px; align-items: flex-start; }
+    .modal-kicker { color: var(--gold); font: 10px "DM Mono", monospace; letter-spacing: .16em; text-transform: uppercase; }
+    .modal h2 { margin: 4px 0 4px; font-size: 25px; letter-spacing: -.04em; }
+    .modal-subtitle { margin: 0; color: #a6a790; font-size: 12px; }
+    .close-btn { border: 1px solid #424a3b; background: #23291f; padding: 5px 9px; cursor: pointer; color: var(--muted); }
+    .choice-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 20px; }
+    .choice-card { min-height: 154px; padding: 14px; text-align: left; border: 1px solid #48513d; background: #22281f; cursor: pointer; transition: transform .15s, border-color .15s, background .15s; }
+    .choice-card:hover { transform: translateY(-3px); border-color: var(--gold); background: #2b3023; }
+    .choice-icon { display: block; margin-bottom: 13px; font-size: 24px; }
+    .choice-type { color: var(--gold); font: 9px "DM Mono", monospace; letter-spacing: .1em; text-transform: uppercase; }
+    .choice-card strong { display: block; margin: 4px 0 5px; font-size: 14px; }
+    .choice-card p { margin: 0; color: #aaa991; font-size: 11px; line-height: 1.5; }
+    .modal-footer { margin-top: 14px; color: #777e6c; font: 10px "DM Mono", monospace; }
+    .shop-list { display: grid; gap: 8px; margin-top: 16px; }
+    .shop-row { display: flex; align-items: center; gap: 12px; padding: 11px; border: 1px solid #3e4737; background: #20261e; }
+    .shop-row .choice-icon { width: 28px; margin: 0; }
+    .shop-row .item-info { flex: 1; }
+    .shop-row button { min-width: 76px; border: 1px solid #716342; background: #393422; padding: 7px; color: var(--gold); cursor: pointer; font: 10px "DM Mono", monospace; }
+    .shop-row button:disabled { opacity: .4; cursor: default; }
+    .modal-copy { margin-top: 15px; color: #aaa991; font-size: 12px; line-height: 1.6; }
+    .quest-complete { padding: 16px; margin-top: 16px; border: 1px solid #716342; background: #29271d; color: #e5d28f; font-size: 12px; }
+    .toast { position: fixed; z-index: 10; top: 22px; left: 50%; transform: translate(-50%, -12px); padding: 10px 16px; background: #23291f; border: 1px solid #87905d; color: #efe3b3; font: 11px "DM Mono", monospace; opacity: 0; pointer-events: none; transition: .2s; }
+    .toast.show { transform: translate(-50%, 0); opacity: 1; }
+
+    @media (max-width: 900px) {
+      .shell { padding: 16px; }
+      .game-layout { grid-template-columns: 1fr; }
+      .side-column { grid-template-columns: repeat(3, 1fr); }
+      .side-card { padding: 12px; }
+    }
+    @media (max-width: 620px) {
+      .shell { padding: 12px; }
+      .topbar { align-items: flex-start; }
+      .top-meta { flex-direction: column; align-items: flex-end; gap: 3px; }
+      .game-layout { gap: 10px; }
+      .side-column { grid-template-columns: 1fr 1fr; }
+      .side-card:first-child { grid-column: 1 / -1; }
+      .hud { grid-template-columns: 1fr 1fr; }
+      .hud-card:first-child { grid-column: 1 / -1; }
+      .choice-grid { grid-template-columns: 1fr; }
+      .choice-card { min-height: 0; display: grid; grid-template-columns: 36px 1fr; column-gap: 10px; }
+      .choice-icon { grid-row: 1 / 4; margin: 0; }
+      .modal { padding: 17px; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark">✳</div>
+        <div><h1>MagicLand</h1><p>The King's Errand · Field Journal 01</p></div>
+      </div>
+      <div class="top-meta">
+        <span><i class="live-dot"></i><strong>ADVENTURE IN PROGRESS</strong></span>
+        <span>BEST RUN <strong id="highscore">WAVE 1</strong></span>
+      </div>
+    </header>
+
+    <div class="game-layout">
+      <section class="game-column" aria-label="Game">
+        <div class="scene-frame">
+          <canvas id="game" width="960" height="540" aria-label="MagicLand game world"></canvas>
+          <div class="scene-label">
+            <div class="eyebrow">THE GREENWOLD · FRONTIER</div>
+            <h2>Whispering Woods</h2>
+            <p id="scene-caption">The king's map ends here. Your story doesn't.</p>
+          </div>
+          <div class="wave-badge" id="wave-badge">WAVE 01 &nbsp;·&nbsp; 0 / 5</div>
+          <div class="notice" id="scene-notice"></div>
+        </div>
+
+        <div class="hud">
+          <div class="hud-card">
+            <div class="bar-head"><span>♥ &nbsp; Vitality</span><strong id="health-text">100 / 100</strong></div>
+            <div class="meter"><div class="fill health-fill" id="health-fill"></div></div>
+            <div class="bar-head"><span>✦ &nbsp; Mana</span><strong id="mana-text">60 / 60</strong></div>
+            <div class="meter"><div class="fill mana-fill" id="mana-fill"></div></div>
+          </div>
+          <div class="hud-card resource-stack">
+            <div class="stat-pair"><span>◉ &nbsp;Stamina</span><strong id="stamina-text">100%</strong></div>
+            <div class="meter"><div class="fill stamina-fill" id="stamina-fill"></div></div>
+            <div class="stat-pair"><span>◈ &nbsp;Coins</span><strong id="coins">12</strong></div>
+            <div class="stat-pair"><span>☠ &nbsp;Defeated</span><strong id="kill-count">0</strong></div>
+          </div>
+          <div class="hud-card resource-stack">
+            <div class="stat-pair"><span>Survived</span><strong id="survival-time">00:00</strong></div>
+            <div class="stat-pair"><span>Stick damage</span><strong id="damage-stat">20</strong></div>
+            <div class="stat-pair"><span>Next reward</span><strong id="next-reward">Wave clear</strong></div>
+          </div>
+        </div>
+
+        <div class="controls">
+          <span class="control"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span>
+          <span class="control"><kbd>SHIFT</kbd> Run · uses stamina</span>
+          <span class="control"><kbd>SPACE</kbd> Stick attack</span>
+          <span class="control"><kbd>Q</kbd> Cast ability</span>
+          <span class="control"><kbd>E</kbd> Talk / collect</span>
+        </div>
+        <p class="footer-note">DEFEND YOURSELF. FIND YOUR WAY. WRITE HOME BEFORE THE KING WRITES YOU OFF.</p>
+      </section>
+
+      <aside class="side-column">
+        <section class="side-card">
+          <div class="card-heading"><h3>Field request</h3><span class="quest-icon">✧</span></div>
+          <div class="quest-title" id="quest-title">A Proper Introduction</div>
+          <p class="quest-desc" id="quest-desc">The locals are wary. Show them the king's envoy means business: defeat 5 creatures.</p>
+          <div class="quest-progress"><div id="quest-fill"></div></div>
+          <div class="quest-foot"><span id="quest-count">0 / 5</span><span class="reward" id="quest-reward">Reward · 20 ◈</span></div>
+        </section>
+
+        <section class="side-card">
+          <div class="card-heading"><h3>Pack &amp; provisions</h3><span id="pack-count">2 ITEMS</span></div>
+          <div id="inventory">
+            <div class="inventory-row"><div class="item-icon">🪵</div><div class="item-info"><strong>Old walking stick</strong><span>Your faithful first weapon</span></div><div class="item-level">LV 1</div></div>
+            <div class="inventory-row"><div class="item-icon">✨</div><div class="item-info"><strong>Arcane spark</strong><span>Q · 12 mana · 3 sec</span></div><div class="item-level">READY</div></div>
+          </div>
+          <div class="side-actions">
+            <button class="action-btn" id="shop-open">◈ &nbsp; TRADE</button>
+            <button class="action-btn" id="craft-open">⚒ &nbsp; CRAFT</button>
+          </div>
+        </section>
+
+        <section class="side-card">
+          <div class="card-heading"><h3>Attunement</h3><span id="spell-count">1 KNOWN</span></div>
+          <div class="ability-card">
+            <div class="ability-glyph" id="ability-glyph">✦</div>
+            <div class="ability-info"><strong id="ability-name">Arcane Spark</strong><span id="ability-status">12 MANA · READY</span></div>
+            <button class="cast-btn" id="cast-button">CAST Q</button>
+          </div>
+          <p class="quest-desc" id="ability-desc" style="margin-top:10px">A quick bolt of raw magic. Seek a target, then let it fly.</p>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <div class="modal-backdrop" id="modal-backdrop" hidden>
+    <section class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title"></section>
+  </div>
+  <div class="toast" id="toast" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+      const canvas = document.getElementById("game");
+      const ctx = canvas.getContext("2d");
+      ctx.imageSmoothingEnabled = false;
+      const W = canvas.width, H = canvas.height;
+      const $ = (id) => document.getElementById(id);
+      const clamp = (n, min, max) => Math.max(min, Math.min(max, n));
+      const rand = (min, max) => min + Math.random() * (max - min);
+      const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+      const player = { x: 480, y: 318, r: 12, hp: 100, maxHp: 100, mana: 60, maxMana: 60, stamina: 100, damage: 20, speed: 128, invuln: 0, facing: 1 };
+      const state = {
+        wave: 1, waveKills: 0, kills: 0, coins: 12, time: 0, elapsed: 0, enemies: [], bolts: [], enemyBolts: [], effects: [], drops: [],
+        keys: {}, last: 0, spawnLeft: 0, spawned: 0, goal: 5, intermission: false, modalPaused: false, dead: false,
+        attackCd: 0, abilityCd: 0, abilities: ["spark"], abilityLevel: { spark: 1, frost: 0, blink: 0 },
+        selectedAbility: "spark", stickLevel: 1, armor: 0, regenLevel: 0, potionCount: 0, questKills: 0,
+        questComplete: false, questClaimed: false, craftCount: 0, boss: null, npc: { x: 116, y: 354 },
+        best: Number(localStorage.getItem("magicland-best") || 1),
+        recordAtStart: Number(localStorage.getItem("magicland-best") || 1), lastToast: 0
+      };
+
+      const abilityData = {
+        spark: { name: "Arcane Spark", icon: "✦", cost: 12, cooldown: 3, desc: "A quick bolt of raw magic. Seek a target, then let it fly." },
+        frost: { name: "Frost Nova", icon: "❄", cost: 24, cooldown: 7, desc: "Shatter the air around you, damaging and freezing every nearby foe." },
+        blink: { name: "Wisp Step", icon: "↗", cost: 18, cooldown: 5, desc: "Blink through the veil, damaging nearby enemies and escaping danger." }
+      };
+      const enemyTypes = {
+        slime: { hp: 44, speed: 35, damage: 8, color: "#83bc65", points: 1, size: 15 },
+        wisp: { hp: 35, speed: 51, damage: 7, color: "#9bc5e4", points: 1, size: 12, ranged: true },
+        brute: { hp: 96, speed: 23, damage: 15, color: "#cf8057", points: 2, size: 20 }
+      };
+      const terrain = [];
+      let seed = 7842;
+      const seeded = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+      for (let i = 0; i < 170; i++) {
+        const x = Math.floor(seeded() * W / 24) * 24 + 5;
+        const y = Math.floor(seeded() * H / 24) * 24 + 5;
+        if ((x < 176 && y > 282 && y < 430) || (x > 393 && x < 565 && y > 254 && y < 380)) continue;
+        terrain.push({ x, y, kind: seeded() > .52 ? "grass" : "flower", tone: Math.floor(seeded() * 3) });
+      }
+
+      const toast = (message) => {
+        const el = $("toast"); el.textContent = message; el.classList.add("show");
+        clearTimeout(state.lastToast); state.lastToast = setTimeout(() => el.classList.remove("show"), 1900);
+      };
+      function showNotice(message) {
+        const el = $("scene-notice"); el.textContent = message; el.classList.add("show");
+        clearTimeout(showNotice.timer); showNotice.timer = setTimeout(() => el.classList.remove("show"), 1600);
+      }
+      function openModal(html) {
+        $("modal").innerHTML = html; $("modal-backdrop").hidden = false; state.modalPaused = true;
+      }
+      function closeModal() { $("modal-backdrop").hidden = true; state.modalPaused = false; }
+      $("modal-backdrop").addEventListener("click", (e) => { if (e.target === $("modal-backdrop")) closeModal(); });
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !$("modal-backdrop").hidden && !state.intermission && !state.dead) closeModal();
+      });
+
+      function spawnWave() {
+        state.intermission = false;
+        const bossWave = state.wave % 5 === 0;
+        state.goal = 4 + state.wave * 2 + (bossWave ? 1 : 0);
+        state.spawned = 0; state.waveKills = 0; state.spawnLeft = 0; state.boss = null;
+        if (bossWave) {
+          const boss = { x: 790, y: 280, r: 30, hp: 440 + state.wave * 46, maxHp: 440 + state.wave * 46, speed: 27, damage: 17 + state.wave, color: "#a374ca", type: "boss", attack: 1.7, flash: 0 };
+          state.enemies.push(boss); state.boss = boss; state.spawned++;
+          toast("A powerful presence stirs in the woods...");
+        }
+        updateUI();
+      }
+
+      function spawnEnemy() {
+        const angle = rand(0, Math.PI * 2);
+        const x = clamp(player.x + Math.cos(angle) * rand(260, 390), 40, W - 40);
+        const y = clamp(player.y + Math.sin(angle) * rand(190, 260), 90, H - 35);
+        const roll = Math.random();
+        const type = state.wave > 2 && roll < .22 ? "brute" : state.wave > 1 && roll < .52 ? "wisp" : "slime";
+        const data = enemyTypes[type];
+        const scale = 1 + (state.wave - 1) * .14;
+        state.enemies.push({ x, y, r: data.size, hp: data.hp * scale, maxHp: data.hp * scale, speed: data.speed + Math.min(state.wave * 1.1, 14), damage: data.damage + Math.floor(state.wave / 3), color: data.color, type, attack: rand(.4, 1.2), flash: 0 });
+        state.spawned++;
+      }
+
+      function newWaveAfterReward() {
+        state.wave++;
+        if (state.wave > state.best) {
+          state.best = state.wave;
+          localStorage.setItem("magicland-best", String(state.best));
+        }
+        spawnWave();
+        showNotice(state.wave % 5 === 0 ? "A BOSS HAS ENTERED THE WOODS" : `WAVE ${String(state.wave).padStart(2, "0")} · STAY SHARP`);
+      }
+
+      function optionsForReward() {
+        const pool = [
+          { id: "stick", icon: "⚔", type: "Weapon upgrade", title: "Reinforce your stick", desc: `Deal ${Math.round(player.damage * .4)} more damage with every swing.` },
+          { id: "vitality", icon: "♥", type: "Survival", title: "Trail-tested vitality", desc: "Restore 35 health and increase your maximum health by 15." },
+          { id: "mana", icon: "✧", type: "Arcana", title: "Deepen your reserves", desc: "Increase maximum mana by 18 and refill it." },
+          { id: "stamina", icon: "⚡", type: "Endurance", title: "Fleet-footed", desc: "Increase stamina recovery and running speed." },
+          { id: "spark", icon: "✦", type: "Spell mastery", title: "Empower Arcane Spark", desc: "Your magic bolt hits harder and travels faster." },
+          { id: "learn-frost", icon: "❄", type: "New ability", title: "Learn Frost Nova", desc: "Unleash a chilling burst around yourself. Costs 24 mana." },
+          { id: "learn-blink", icon: "↗", type: "New ability", title: "Learn Wisp Step", desc: "Blink away from foes and scorch nearby enemies. Costs 18 mana." },
+          { id: "armor", icon: "🛡", type: "Equipment", title: "Patchwork armor", desc: "Take 2 less damage from every enemy attack." },
+          { id: "regen", icon: "☘", type: "Keepsake", title: "Mossheart charm", desc: "Slowly restore health while you adventure." }
+        ];
+        const available = pool.filter((o) => !(o.id === "learn-frost" && state.abilities.includes("frost")) && !(o.id === "learn-blink" && state.abilities.includes("blink")));
+        const result = [];
+        while (result.length < 3 && available.length) result.push(available.splice(Math.floor(Math.random() * available.length), 1)[0]);
+        return result;
+      }
+
+      function showReward() {
+        state.intermission = true;
+        const choices = optionsForReward();
+        const cards = choices.map((c, i) => `<button class="choice-card" data-choice="${i}"><span class="choice-icon">${c.icon}</span><span class="choice-type">${c.type}</span><strong>${c.title}</strong><p>${c.desc}</p></button>`).join("");
+        openModal(`<div class="modal-top"><div><div class="modal-kicker">WAVE ${String(state.wave).padStart(2, "0")} COMPLETE</div><h2 id="modal-title">A moment to catch your breath.</h2><p class="modal-subtitle">The woods fall quiet. Choose one reward before moving on.</p></div><span class="quest-icon">✧</span></div><div class="choice-grid">${cards}</div><div class="modal-footer">ONE CHOICE · YOUR JOURNEY, YOUR BUILD</div>`);
+        $("modal").querySelectorAll("[data-choice]").forEach((btn) => btn.addEventListener("click", () => {
+          const choice = choices[Number(btn.dataset.choice)];
+          applyReward(choice.id); closeModal(); state.intermission = false; newWaveAfterReward();
+        }));
+      }
+
+      function applyReward(id) {
+        if (id === "stick") { player.damage += Math.ceil(player.damage * .4); state.stickLevel++; }
+        if (id === "vitality") { player.maxHp += 15; player.hp = Math.min(player.maxHp, player.hp + 35); }
+        if (id === "mana") { player.maxMana += 18; player.mana = player.maxMana; }
+        if (id === "stamina") { player.speed += 9; player.stamina = Math.min(100, player.stamina + 50); state.staminaRegen = (state.staminaRegen || 22) + 8; }
+        if (id === "spark") state.abilityLevel.spark++;
+        if (id === "learn-frost") state.abilities.push("frost");
+        if (id === "learn-blink") state.abilities.push("blink");
+        if (id === "armor") state.armor++;
+        if (id === "regen") state.regenLevel++;
+        toast("Reward claimed. Your legend grows.");
+        updateUI();
+      }
+
+      function attack() {
+        if (state.dead || state.intermission || state.attackCd > 0) return;
+        state.attackCd = .43;
+        const target = nearestEnemy(75);
+        const dir = target ? Math.atan2(target.y - player.y, target.x - player.x) : (player.facing > 0 ? 0 : Math.PI);
+        player.facing = Math.cos(dir) < 0 ? -1 : 1;
+        state.effects.push({ type: "swing", x: player.x, y: player.y, angle: dir, life: .22, max: .22 });
+        if (target && Math.abs(Math.atan2(Math.sin(Math.atan2(target.y-player.y,target.x-player.x)-dir), Math.cos(Math.atan2(target.y-player.y,target.x-player.x)-dir))) < 1.2) {
+          hurtEnemy(target, player.damage);
+        }
+      }
+
+      function nearestEnemy(range = Infinity) {
+        let best = null, dBest = range;
+        for (const e of state.enemies) {
+          const d = distance(player, e);
+          if (d < dBest) { dBest = d; best = e; }
+        }
+        return best;
+      }
+
+      function castAbility() {
+        if (state.dead || state.intermission) return;
+        const ability = state.selectedAbility, data = abilityData[ability];
+        if (state.abilityCd > 0) { showNotice(`ABILITY RECHARGING · ${state.abilityCd.toFixed(1)}s`); return; }
+        if (player.mana < data.cost) { showNotice("NOT ENOUGH MANA"); return; }
+        player.mana -= data.cost; state.abilityCd = data.cooldown;
+        if (ability === "spark") {
+          const target = nearestEnemy(560);
+          if (!target) { player.mana += data.cost; state.abilityCd = 0; showNotice("NO CREATURES IN RANGE"); return; }
+          const angle = Math.atan2(target.y - player.y, target.x - player.x);
+          state.bolts.push({ x: player.x, y: player.y, vx: Math.cos(angle) * 360, vy: Math.sin(angle) * 360, damage: 44 + (state.abilityLevel.spark - 1) * 22, life: 1.7, color: "#d8bcff" });
+          state.effects.push({ type: "cast", x: player.x, y: player.y, life: .28, max: .28 });
+        } else if (ability === "frost") {
+          state.effects.push({ type: "nova", x: player.x, y: player.y, life: .65, max: .65 });
+          state.enemies.slice().forEach((e) => {
+            if (distance(player, e) < 135) { hurtEnemy(e, 48 + (state.abilityLevel.frost - 1) * 16); e.frozen = 1.3; }
+          });
+        } else if (ability === "blink") {
+          const angle = nearestEnemy(180) ? Math.atan2(player.y-nearestEnemy(180).y, player.x-nearestEnemy(180).x) : (player.facing > 0 ? 0 : Math.PI);
+          player.x = clamp(player.x + Math.cos(angle) * 120, 25, W - 25);
+          player.y = clamp(player.y + Math.sin(angle) * 120, 78, H - 25);
+          state.effects.push({ type: "nova", x: player.x, y: player.y, life: .55, max: .55 });
+          state.enemies.slice().forEach((e) => { if (distance(player, e) < 88) hurtEnemy(e, 38); });
+        }
+        updateUI();
+      }
+
+      function hurtEnemy(enemy, amount) {
+        if (!state.enemies.includes(enemy)) return;
+        enemy.hp -= amount; enemy.flash = .12;
+        if (enemy.hp <= 0) defeatEnemy(enemy);
+      }
+
+      function defeatEnemy(enemy) {
+        const index = state.enemies.indexOf(enemy);
+        if (index < 0) return;
+        state.enemies.splice(index, 1);
+        if (state.boss === enemy) { state.boss = null; showNotice("THE WOODLAND WARDEN IS VANQUISHED"); }
+        state.kills++; state.waveKills++;
+        if (!state.questComplete) {
+          state.questKills++;
+          if (state.questKills >= 5) { state.questComplete = true; toast("Field request complete! Talk to the scout for your reward."); }
+        }
+        if (Math.random() < .24 || enemy.type === "boss") {
+          const amount = enemy.type === "boss" ? 14 + Math.floor(state.wave * 1.5) : Math.random() < .14 ? 3 : 1;
+          state.drops.push({ x: enemy.x, y: enemy.y, amount, life: 18, bob: rand(0, 6) });
+        }
+        if (enemy.type === "boss") {
+          state.coins += 8;
+          for (let i = 0; i < 5; i++) state.effects.push({ type: "sparkle", x: enemy.x + rand(-30, 30), y: enemy.y + rand(-30, 30), life: .8, max: .8 });
+        }
+        state.effects.push({ type: "burst", x: enemy.x, y: enemy.y, life: .35, max: .35, color: enemy.color });
+        if (state.spawned >= state.goal && state.enemies.length === 0 && !state.intermission && !state.dead) {
+          state.intermission = true;
+          setTimeout(() => { if (!state.dead) showReward(); }, 650);
+        }
+        updateUI();
+      }
+
+      function damagePlayer(amount) {
+        if (player.invuln > 0 || state.dead) return;
+        player.hp -= Math.max(1, amount - state.armor * 2);
+        player.invuln = .55;
+        state.effects.push({ type: "hit", x: player.x, y: player.y, life: .3, max: .3 });
+        if (player.hp <= 0) endRun();
+        updateUI();
+      }
+
+      function endRun() {
+        state.dead = true;
+        const wasBest = state.wave > state.recordAtStart;
+        state.best = Math.max(state.best, state.wave);
+        localStorage.setItem("magicland-best", String(state.best));
+        const minutes = Math.floor(state.time / 60), seconds = Math.floor(state.time % 60);
+        openModal(`<div class="modal-top"><div><div class="modal-kicker">THE WOODS CLAIM ANOTHER</div><h2 id="modal-title">Your story isn't over.</h2><p class="modal-subtitle">A passing traveler finds the king's field journal, damp but legible.</p></div><span class="quest-icon">☾</span></div><div class="quest-complete"><strong>${wasBest ? "A new personal best!" : "Run complete"}</strong><br>Reached wave ${state.wave} · survived ${minutes}:${String(seconds).padStart(2, "0")} · defeated ${state.kills} creatures · collected ${state.coins} coins.</div><p class="modal-copy">The king will hear what you found here. MagicLand keeps its secrets for now.</p><button class="action-btn" id="restart" style="width:100%;margin-top:8px;padding:11px">↻ &nbsp; BEGIN A NEW JOURNEY</button>`);
+        $("restart").addEventListener("click", () => location.reload());
+        updateUI();
+      }
+
+      function interact() {
+        const nearbyDrop = state.drops.find((d) => distance(player, d) < 48);
+        if (nearbyDrop) {
+          state.coins += nearbyDrop.amount; state.drops.splice(state.drops.indexOf(nearbyDrop), 1);
+          toast(`Picked up ${nearbyDrop.amount} coin${nearbyDrop.amount === 1 ? "" : "s"}.`); updateUI(); return;
+        }
+        if (distance(player, state.npc) < 74) { openQuest(); return; }
+        if (distance(player, state.npc) < 130) { showNotice("GET CLOSER TO THE SCOUT"); return; }
+        showNotice("NOTHING TO INTERACT WITH HERE");
+      }
+
+      function openQuest() {
+        if (state.questComplete && !state.questClaimed) {
+          openModal(`<div class="modal-top"><div><div class="modal-kicker">THE SCOUT · FIELD REQUEST</div><h2 id="modal-title">You held your ground.</h2><p class="modal-subtitle">The scout gives a wary nod. “Maybe the king sent the right person after all.”</p></div><span class="quest-icon">✧</span></div><div class="quest-complete">Request complete: A Proper Introduction<br><strong>Reward: 20 coins + 1 healing tonic</strong></div><button class="action-btn" id="claim-quest" style="width:100%;margin-top:14px;padding:11px">CLAIM REWARD</button>`);
+          $("claim-quest").addEventListener("click", () => {
+            state.coins += 20; state.potionCount++; state.questClaimed = true;
+            closeModal(); toast("Quest reward claimed: 20 coins and a healing tonic."); updateUI();
+          });
+        } else {
+          openModal(`<div class="modal-top"><div><div class="modal-kicker">THE SCOUT · FIELD REQUEST</div><h2 id="modal-title">${state.questClaimed ? "A word from the capital?" : "A Proper Introduction"}</h2><p class="modal-subtitle">“I'm not sure I trust royal visitors. Clear out five of those creatures, and perhaps we can talk.”</p></div><span class="quest-icon">✧</span></div><div class="quest-complete">${state.questClaimed ? "“Keep your eyes open out there, envoy.”" : `Progress: ${Math.min(state.questKills, 5)} / 5 creatures defeated<br>Reward: 20 coins + 1 healing tonic`}</div><p class="modal-copy">The scout knows the forest trails. Complete the request and come back to collect your reward.</p><button class="action-btn" id="quest-ok" style="width:100%;margin-top:8px;padding:10px">BACK TO THE WOODS</button>`);
+          $("quest-ok").addEventListener("click", closeModal);
+        }
+      }
+
+      const shopItems = [
+        { id: "potion", icon: "♥", name: "Healing tonic", desc: "Restore 45 health. Use with E anywhere.", cost: 10 },
+        { id: "ether", icon: "✦", name: "Clearwater ether", desc: "Restore 30 mana immediately.", cost: 8 },
+        { id: "charm", icon: "☘", name: "Lucky acorn", desc: "A small keepsake. Gain 1 max health.", cost: 16 }
+      ];
+      function openShop() {
+        const rows = shopItems.map((item) => `<div class="shop-row"><span class="choice-icon">${item.icon}</span><div class="item-info"><strong>${item.name}</strong><span>${item.desc}</span></div><button data-buy="${item.id}" ${state.coins < item.cost ? "disabled" : ""}>${item.cost} ◈</button></div>`).join("");
+        openModal(`<div class="modal-top"><div><div class="modal-kicker">TRAILSIDE TRADING POST</div><h2 id="modal-title">The Wandering Cart</h2><p class="modal-subtitle">“Coin speaks every language,” says the merchant. “Even out here.”</p></div><button class="close-btn" data-close>✕</button></div><div class="quest-complete" style="margin-top:13px">YOUR PURSE &nbsp; ◈ ${state.coins}</div><div class="shop-list">${rows}</div><p class="modal-footer">The cart's wares are limited, but the road is long.</p>`);
+        $("modal").querySelector("[data-close]").addEventListener("click", closeModal);
+        $("modal").querySelectorAll("[data-buy]").forEach((button) => button.addEventListener("click", () => buyItem(button.dataset.buy)));
+      }
+      function buyItem(id) {
+        const item = shopItems.find((i) => i.id === id);
+        if (!item || state.coins < item.cost) return;
+        state.coins -= item.cost;
+        if (id === "potion") state.potionCount++;
+        if (id === "ether") player.mana = Math.min(player.maxMana, player.mana + 30);
+        if (id === "charm") player.maxHp += 1;
+        toast(`Purchased ${item.name}.`);
+        openShop(); updateUI();
+      }
+
+      function openCraft() {
+        const tonicReady = state.coins >= 4 && state.kills - state.craftCount >= 3;
+        const rows = `<div class="shop-row"><span class="choice-icon">♥</span><div class="item-info"><strong>Brew a healing tonic</strong><span>4 coins + 3 monster scraps · restores 45 health</span></div><button id="craft-tonic" ${tonicReady ? "" : "disabled"}>CRAFT</button></div>
+          <div class="shop-row"><span class="choice-icon">✧</span><div class="item-info"><strong>Concentrate aether</strong><span>2 monster scraps · restores 20 mana</span></div><button id="craft-aether" ${state.kills - state.craftCount >= 2 ? "" : "disabled"}>CRAFT</button></div>`;
+        openModal(`<div class="modal-top"><div><div class="modal-kicker">FIELDCRAFT · MAKE DO</div><h2 id="modal-title">A little practical magic.</h2><p class="modal-subtitle">“Not a proper alchemist,” the scout says. “But I know a few recipes.”</p></div><button class="close-btn" data-close>✕</button></div><div class="quest-complete" style="margin-top:13px">MATERIALS &nbsp; ${Math.max(0, state.kills - state.craftCount * 3)} monster scraps &nbsp; · &nbsp; ◈ ${state.coins}</div><div class="shop-list">${rows}</div><p class="modal-footer">Every recipe needs fresh monster scraps. Defeat more creatures to gather materials.</p>`);
+        $("modal").querySelector("[data-close]").addEventListener("click", closeModal);
+        const tonic = $("craft-tonic");
+        if (!tonic.disabled) tonic.addEventListener("click", () => {
+          state.coins -= 4; state.craftCount += 3; state.potionCount++; toast("Brewed a healing tonic."); openCraft(); updateUI();
+        });
+        const aether = $("craft-aether");
+        if (!aether.disabled) aether.addEventListener("click", () => {
+          state.craftCount += 2; player.mana = Math.min(player.maxMana, player.mana + 20); toast("Concentrated aether. Mana restored."); openCraft(); updateUI();
+        });
+      }
+
+      function drawWorld() {
+        ctx.fillStyle = "#38533a"; ctx.fillRect(0, 0, W, H);
+        for (let y = 0; y < H; y += 24) for (let x = 0; x < W; x += 24) {
+          ctx.fillStyle = ((x / 24 + y / 24) % 2 === 0) ? "#39563a" : "#3c593d";
+          ctx.fillRect(x, y, 24, 24);
+          ctx.fillStyle = "#496346"; ctx.fillRect(x + 4, y + 5, 2, 2);
+          ctx.fillStyle = "#304b34"; ctx.fillRect(x + 17, y + 15, 2, 2);
+        }
+        ctx.fillStyle = "#806c49";
+        ctx.fillRect(0, 332, W, 82); ctx.fillRect(426, 0, 96, H);
+        ctx.fillStyle = "#9c8558";
+        ctx.fillRect(0, 338, W, 2); ctx.fillRect(0, 405, W, 2);
+        ctx.fillRect(432, 0, 2, H); ctx.fillRect(514, 0, 2, H);
+        ctx.fillStyle = "#ad9663";
+        for (let x = 12; x < W; x += 42) ctx.fillRect(x, 355 + Math.sin(x) * 3, 13, 2);
+        for (let y = 16; y < H; y += 43) ctx.fillRect(452 + Math.sin(y) * 3, y, 2, 13);
+        for (const t of terrain) {
+          if (t.kind === "grass") {
+            ctx.fillStyle = ["#57764a", "#63824e", "#4d7048"][t.tone]; ctx.fillRect(t.x, t.y, 3, 6);
+            ctx.fillStyle = "#8b9b56"; ctx.fillRect(t.x - 2, t.y + 1, 2, 2);
+          } else {
+            ctx.fillStyle = "#6e8d55"; ctx.fillRect(t.x, t.y, 2, 6);
+            ctx.fillStyle = ["#dab77a", "#d18c94", "#d3d8ad"][t.tone]; ctx.fillRect(t.x - 1, t.y - 2, 3, 3);
+          }
+        }
+        drawTree(44, 115); drawTree(126, 111); drawTree(232, 72); drawTree(337, 128); drawTree(672, 95); drawTree(867, 118);
+        drawTree(61, 460); drawTree(201, 467); drawTree(349, 473); drawTree(602, 469); drawTree(769, 464); drawTree(919, 460);
+        drawTree(685, 308); drawTree(861, 300); drawTree(799, 378); drawTree(308, 278);
+        drawCamp();
+        drawNpc();
+        drawDrops();
+        drawBolts();
+        drawEnemies();
+        drawPlayer();
+        drawEffects();
+        if (state.boss) drawBossBar();
+      }
+      function drawTree(x, y) {
+        ctx.fillStyle = "#253c2b"; ctx.fillRect(x - 9, y + 18, 19, 7);
+        ctx.fillStyle = "#684e38"; ctx.fillRect(x - 4, y + 6, 9, 21);
+        ctx.fillStyle = "#28462f"; ctx.fillRect(x - 15, y - 10, 30, 24); ctx.fillRect(x - 10, y - 20, 21, 17);
+        ctx.fillStyle = "#3e613b"; ctx.fillRect(x - 12, y - 9, 8, 8); ctx.fillRect(x + 1, y - 17, 7, 7); ctx.fillRect(x + 3, y + 1, 8, 6);
+        ctx.fillStyle = "#74834d"; ctx.fillRect(x - 8, y - 14, 3, 3);
+      }
+      function drawCamp() {
+        ctx.fillStyle = "#273b2c"; ctx.fillRect(37, 327, 143, 111);
+        ctx.fillStyle = "#766447"; ctx.fillRect(48, 340, 82, 69);
+        ctx.fillStyle = "#ac9561"; ctx.fillRect(48, 340, 82, 3); ctx.fillRect(48, 406, 82, 3);
+        ctx.fillStyle = "#8a563d"; ctx.fillRect(76, 353, 35, 40);
+        ctx.fillStyle = "#d2b778"; ctx.fillRect(72, 350, 43, 6);
+        ctx.fillStyle = "#484331"; ctx.fillRect(147, 372, 15, 13);
+        ctx.fillStyle = "#e7a54f"; ctx.fillRect(152, 361, 6, 12); ctx.fillRect(149, 366, 2, 7); ctx.fillRect(160, 367, 2, 6);
+        ctx.fillStyle = "#877453"; ctx.fillRect(141, 385, 27, 3);
+      }
+      function drawNpc() {
+        const { x, y } = state.npc;
+        ctx.fillStyle = "#2a3629"; ctx.fillRect(x - 12, y + 16, 25, 5);
+        ctx.fillStyle = "#7a503c"; ctx.fillRect(x - 8, y - 4, 16, 21);
+        ctx.fillStyle = "#d7b585"; ctx.fillRect(x - 6, y - 16, 12, 12);
+        ctx.fillStyle = "#4e4936"; ctx.fillRect(x - 8, y - 18, 16, 5); ctx.fillRect(x - 5, y - 22, 10, 5);
+        ctx.fillStyle = "#44392e"; ctx.fillRect(x + 1, y - 11, 2, 2);
+        ctx.fillStyle = "#d2b774"; ctx.fillRect(x + 9, y - 7, 10, 2); ctx.fillRect(x + 17, y - 11, 2, 6);
+        if (distance(player, state.npc) < 90) {
+          ctx.fillStyle = "#191d18"; ctx.fillRect(x - 25, y - 43, 50, 16);
+          ctx.fillStyle = "#efcf7e"; ctx.font = "9px monospace"; ctx.textAlign = "center"; ctx.fillText("E  TALK", x, y - 32);
+        }
+      }
+      function drawDrops() {
+        for (const d of state.drops) {
+          const bob = Math.sin(state.time * 4 + d.bob) * 3;
+          ctx.fillStyle = "#47381f"; ctx.fillRect(d.x - 7, d.y - 5 + bob, 15, 12);
+          ctx.fillStyle = "#efc76d"; ctx.fillRect(d.x - 5, d.y - 7 + bob, 10, 9);
+          ctx.fillStyle = "#fff1bd"; ctx.fillRect(d.x - 2, d.y - 5 + bob, 3, 3);
+          if (distance(player, d) < 42) {
+            ctx.fillStyle = "#151912"; ctx.fillRect(d.x - 22, d.y - 25 + bob, 44, 13);
+            ctx.fillStyle = "#efd989"; ctx.font = "8px monospace"; ctx.textAlign = "center"; ctx.fillText("E  PICK UP", d.x, d.y - 16 + bob);
+          }
+        }
+      }
+      function drawPlayer() {
+        const blink = player.invuln > 0 && Math.floor(state.time * 18) % 2 === 0;
+        if (blink) return;
+        const x = Math.round(player.x), y = Math.round(player.y);
+        ctx.fillStyle = "#25372a"; ctx.fillRect(x - 11, y + 14, 23, 6);
+        ctx.fillStyle = "#d0b77d"; ctx.fillRect(x - 8, y - 13, 16, 14);
+        ctx.fillStyle = "#d8c49b"; ctx.fillRect(x - 6, y - 19, 12, 9);
+        ctx.fillStyle = "#463a32"; ctx.fillRect(x - 7, y - 21, 14, 5); ctx.fillRect(x - 5, y - 24, 10, 4);
+        ctx.fillStyle = "#26261e"; ctx.fillRect(x + player.facing * 3, y - 15, 2, 2);
+        ctx.fillStyle = "#537d75"; ctx.fillRect(x - 9, y - 4, 18, 17);
+        ctx.fillStyle = "#7aa99a"; ctx.fillRect(x - 7, y - 3, 4, 13);
+        ctx.fillStyle = "#c8ac72"; ctx.fillRect(x - 9, y + 2, 18, 3);
+        ctx.fillStyle = "#4c4940"; ctx.fillRect(x - 8, y + 12, 6, 6); ctx.fillRect(x + 2, y + 12, 6, 6);
+        ctx.fillStyle = "#6f5136"; ctx.fillRect(x + player.facing * 9, y - 2, player.facing * 3, 18);
+        ctx.fillStyle = "#bd9a65"; ctx.fillRect(x + player.facing * 10, y - 7, 2, 26);
+      }
+      function drawEnemies() {
+        for (const e of state.enemies) {
+          const x = Math.round(e.x), y = Math.round(e.y);
+          if (e.flash > 0) ctx.globalAlpha = .5;
+          if (e.type === "slime") {
+            ctx.fillStyle = "#243729"; ctx.fillRect(x - e.r, y + e.r - 3, e.r * 2, 5);
+            ctx.fillStyle = e.color; ctx.fillRect(x - e.r + 2, y - 5, e.r * 2 - 4, e.r);
+            ctx.fillRect(x - e.r + 5, y - 9, e.r * 2 - 10, 6);
+            ctx.fillStyle = "#d9e8a4"; ctx.fillRect(x - 5, y - 1, 3, 3); ctx.fillRect(x + 3, y - 1, 3, 3);
+            ctx.fillStyle = "#34482f"; ctx.fillRect(x - 4, y + 5, 9, 2);
+          } else if (e.type === "wisp") {
+            ctx.fillStyle = "#9dbde5"; ctx.fillRect(x - 7, y - 9, 15, 17); ctx.fillRect(x - 11, y - 3, 5, 12); ctx.fillRect(x + 8, y - 3, 5, 12);
+            ctx.fillStyle = "#ecf6e1"; ctx.fillRect(x - 4, y - 5, 3, 4); ctx.fillRect(x + 3, y - 5, 3, 4);
+            ctx.fillStyle = "#566a90"; ctx.fillRect(x - 3, y + 3, 7, 2);
+          } else if (e.type === "brute") {
+            ctx.fillStyle = "#503e35"; ctx.fillRect(x - 14, y + 14, 29, 6);
+            ctx.fillStyle = e.color; ctx.fillRect(x - 12, y - 13, 24, 29); ctx.fillRect(x - 17, y - 7, 6, 14); ctx.fillRect(x + 11, y - 7, 6, 14);
+            ctx.fillStyle = "#d8bc8a"; ctx.fillRect(x - 8, y - 19, 5, 9); ctx.fillRect(x + 4, y - 19, 5, 9);
+            ctx.fillStyle = "#f3d9a1"; ctx.fillRect(x - 7, y - 5, 4, 3); ctx.fillRect(x + 4, y - 5, 4, 3);
+          } else {
+            ctx.fillStyle = "#403352"; ctx.fillRect(x - 22, y + 22, 45, 7);
+            ctx.fillStyle = "#634780"; ctx.fillRect(x - 24, y - 17, 48, 42);
+            ctx.fillStyle = e.color; ctx.fillRect(x - 20, y - 21, 40, 35); ctx.fillRect(x - 28, y - 8, 7, 24); ctx.fillRect(x + 21, y - 8, 7, 24);
+            ctx.fillStyle = "#d2b1ed"; ctx.fillRect(x - 13, y - 28, 8, 13); ctx.fillRect(x + 6, y - 28, 8, 13);
+            ctx.fillStyle = "#f2df9e"; ctx.fillRect(x - 11, y - 9, 6, 5); ctx.fillRect(x + 5, y - 9, 6, 5);
+            ctx.fillStyle = "#362b41"; ctx.fillRect(x - 5, y + 5, 11, 3);
+          }
+          ctx.globalAlpha = 1;
+          if (e.hp < e.maxHp || e.type === "boss") {
+            const bw = e.type === "boss" ? 46 : 26;
+            ctx.fillStyle = "#1a1b17"; ctx.fillRect(x - bw / 2, y - e.r - 15, bw, 4);
+            ctx.fillStyle = e.type === "boss" ? "#d39be9" : "#d87667"; ctx.fillRect(x - bw / 2, y - e.r - 15, bw * Math.max(0, e.hp / e.maxHp), 4);
+          }
+        }
+      }
+      function drawBolts() {
+        for (const b of [...state.bolts, ...state.enemyBolts]) {
+          ctx.fillStyle = b.color; ctx.fillRect(b.x - 4, b.y - 4, 9, 9);
+          ctx.fillStyle = "#fff1cc"; ctx.fillRect(b.x - 1, b.y - 2, 4, 4);
+        }
+      }
+      function drawEffects() {
+        for (const fx of state.effects) {
+          const progress = 1 - fx.life / fx.max;
+          if (fx.type === "swing") {
+            ctx.save(); ctx.translate(fx.x, fx.y); ctx.rotate(fx.angle);
+            ctx.globalAlpha = 1 - progress; ctx.fillStyle = "#ffe09a"; ctx.fillRect(12, -14, 27, 3); ctx.fillRect(23, -10, 18, 3); ctx.restore(); ctx.globalAlpha = 1;
+          } else if (fx.type === "nova") {
+            ctx.globalAlpha = (1 - progress) * .75; ctx.strokeStyle = "#a9dded"; ctx.lineWidth = 5;
+            ctx.beginPath(); ctx.arc(fx.x, fx.y, 22 + progress * 118, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+          } else if (fx.type === "cast") {
+            ctx.fillStyle = "#d8bcff"; ctx.fillRect(fx.x - 12, fx.y - 18, 24, 3); ctx.fillRect(fx.x - 5, fx.y - 25, 10, 3);
+          } else if (fx.type === "burst" || fx.type === "sparkle") {
+            ctx.globalAlpha = 1 - progress; ctx.fillStyle = fx.color || "#efcf7e";
+            for (let i = 0; i < 4; i++) { const a = i * Math.PI / 2 + progress * 2; ctx.fillRect(fx.x + Math.cos(a) * progress * 19, fx.y + Math.sin(a) * progress * 19, 4, 4); }
+            ctx.globalAlpha = 1;
+          } else if (fx.type === "hit") {
+            ctx.globalAlpha = 1 - progress; ctx.fillStyle = "#f3b4a1"; ctx.fillRect(fx.x - 10, fx.y - 24, 20, 3); ctx.globalAlpha = 1;
+          }
+        }
+      }
+      function drawBossBar() {
+        ctx.fillStyle = "#171b16d9"; ctx.fillRect(305, 505, 350, 22);
+        ctx.fillStyle = "#dfc3f0"; ctx.font = "10px monospace"; ctx.textAlign = "center"; ctx.fillText("WOODLAND WARDEN", 480, 501);
+        ctx.fillStyle = "#392e3c"; ctx.fillRect(317, 513, 326, 7);
+        ctx.fillStyle = "#bd8fce"; ctx.fillRect(317, 513, 326 * Math.max(0, state.boss.hp / state.boss.maxHp), 7);
+      }
+
+      function update(dt) {
+        if (state.dead || state.intermission || state.modalPaused) return;
+        state.time += dt;
+        state.elapsed += dt;
+        state.attackCd = Math.max(0, state.attackCd - dt);
+        state.abilityCd = Math.max(0, state.abilityCd - dt);
+        player.invuln = Math.max(0, player.invuln - dt);
+        player.mana = Math.min(player.maxMana, player.mana + dt * 2.4);
+        player.stamina = Math.min(100, player.stamina + dt * (state.staminaRegen || 22) * (state.keys.Shift ? .35 : 1));
+        if (state.regenLevel) player.hp = Math.min(player.maxHp, player.hp + dt * state.regenLevel * .45);
+
+        let dx = (state.keys.d || state.keys.ArrowRight ? 1 : 0) - (state.keys.a || state.keys.ArrowLeft ? 1 : 0);
+        let dy = (state.keys.s || state.keys.ArrowDown ? 1 : 0) - (state.keys.w || state.keys.ArrowUp ? 1 : 0);
+        if (dx || dy) {
+          const len = Math.hypot(dx, dy); dx /= len; dy /= len;
+          const running = state.keys.Shift && player.stamina > 0;
+          const speed = player.speed * (running ? 1.62 : 1);
+          if (running) player.stamina = Math.max(0, player.stamina - dt * 32);
+          player.x = clamp(player.x + dx * speed * dt, 22, W - 22);
+          player.y = clamp(player.y + dy * speed * dt, 70, H - 22);
+          if (dx) player.facing = Math.sign(dx);
+        }
+
+        state.spawnLeft -= dt;
+        if (state.spawned < state.goal && state.spawnLeft <= 0) {
+          if (!(state.boss && state.spawned === 1)) spawnEnemy();
+          state.spawnLeft = Math.max(.45, 1.35 - state.wave * .035);
+        }
+        for (const e of [...state.enemies]) {
+          if (e.flash > 0) e.flash -= dt;
+          if (e.frozen > 0) { e.frozen -= dt; continue; }
+          const d = distance(player, e), angle = Math.atan2(player.y - e.y, player.x - e.x);
+          if (e.type === "wisp" && d < 180) {
+            e.x -= Math.cos(angle) * e.speed * dt * .7; e.y -= Math.sin(angle) * e.speed * dt * .7;
+            e.attack -= dt;
+            if (d < 245 && e.attack <= 0) {
+              const a = Math.atan2(player.y - e.y, player.x - e.x);
+              state.enemyBolts.push({ x: e.x, y: e.y, vx: Math.cos(a) * 125, vy: Math.sin(a) * 125, damage: e.damage, life: 2, color: "#a8c8ed" });
+              e.attack = 2.3;
+            }
+          } else if (e.type === "boss") {
+            const keep = 150;
+            if (d > keep) { e.x += Math.cos(angle) * e.speed * dt; e.y += Math.sin(angle) * e.speed * dt; }
+            e.attack -= dt;
+            if (e.attack <= 0) {
+              for (let i = 0; i < 8; i++) {
+                const a = i * Math.PI / 4 + state.time * .2;
+                state.enemyBolts.push({ x: e.x, y: e.y, vx: Math.cos(a) * 105, vy: Math.sin(a) * 105, damage: e.damage - 3, life: 3.2, color: "#d5a5e8" });
+              }
+              e.attack = 2.4;
+            }
+          } else if (d > e.r + player.r + 3) {
+            e.x += Math.cos(angle) * e.speed * dt; e.y += Math.sin(angle) * e.speed * dt;
+          }
+          if (d < e.r + player.r + 4 && e.type !== "wisp") damagePlayer(e.damage * dt * 1.15);
+          else if (d < e.r + player.r + 10 && e.type === "wisp") damagePlayer(e.damage * dt * .7);
+        }
+        for (const list of [state.bolts, state.enemyBolts]) {
+          for (let i = list.length - 1; i >= 0; i--) {
+            const b = list[i]; b.x += b.vx * dt; b.y += b.vy * dt; b.life -= dt;
+            if (list === state.bolts) {
+              const target = state.enemies.find((e) => distance(e, b) < e.r + 7);
+              if (target) { hurtEnemy(target, b.damage); list.splice(i, 1); continue; }
+            } else if (distance(player, b) < player.r + 5) { damagePlayer(b.damage); list.splice(i, 1); continue; }
+            if (b.life <= 0 || b.x < 0 || b.x > W || b.y < 0 || b.y > H) list.splice(i, 1);
+          }
+        }
+        for (let i = state.effects.length - 1; i >= 0; i--) { state.effects[i].life -= dt; if (state.effects[i].life <= 0) state.effects.splice(i, 1); }
+        for (let i = state.drops.length - 1; i >= 0; i--) {
+          state.drops[i].life -= dt;
+          if (state.drops[i].life <= 0) state.drops.splice(i, 1);
+        }
+        updateUI();
+      }
+
+      function updateUI() {
+        $("health-text").textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+        $("mana-text").textContent = `${Math.floor(player.mana)} / ${player.maxMana}`;
+        $("stamina-text").textContent = `${Math.ceil(player.stamina)}%`;
+        $("health-fill").style.width = `${clamp(player.hp / player.maxHp * 100, 0, 100)}%`;
+        $("mana-fill").style.width = `${clamp(player.mana / player.maxMana * 100, 0, 100)}%`;
+        $("stamina-fill").style.width = `${player.stamina}%`;
+        $("coins").textContent = state.coins;
+        $("kill-count").textContent = state.kills;
+        $("damage-stat").textContent = player.damage;
+        $("highscore").textContent = `WAVE ${String(state.best).padStart(2, "0")}`;
+        $("wave-badge").textContent = `WAVE ${String(state.wave).padStart(2, "0")}  ·  ${Math.min(state.waveKills, state.goal)} / ${state.goal}`;
+        const m = Math.floor(state.time / 60), s = Math.floor(state.time % 60);
+        $("survival-time").textContent = `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+        $("quest-count").textContent = state.questComplete ? "COMPLETE" : `${Math.min(state.questKills, 5)} / 5`;
+        $("quest-fill").style.width = `${Math.min(state.questKills / 5 * 100, 100)}%`;
+        $("quest-title").textContent = state.questClaimed ? "A Word from the Capital" : "A Proper Introduction";
+        $("quest-desc").textContent = state.questClaimed ? "The scout has more trails to show you. Keep moving, envoy." : state.questComplete ? "You have earned the scout's trust. Return to the trail marker to collect your reward." : "The locals are wary. Show them the king's envoy means business: defeat 5 creatures.";
+        $("quest-reward").textContent = state.questClaimed ? "COMPLETE" : "Reward · 20 ◈";
+        const ability = abilityData[state.selectedAbility];
+        $("ability-name").textContent = ability.name;
+        $("ability-glyph").textContent = ability.icon;
+        $("ability-desc").textContent = ability.desc;
+        $("ability-status").textContent = `${ability.cost} MANA · ${state.abilityCd > 0 ? `${state.abilityCd.toFixed(1)}S` : "READY"}`;
+        $("cast-button").disabled = state.abilityCd > 0 || player.mana < ability.cost || state.dead;
+        $("spell-count").textContent = `${state.abilities.length} KNOWN`;
+        $("next-reward").textContent = state.spawned >= state.goal && state.enemies.length === 0 ? "Choose a boon" : `${Math.max(0, state.goal - state.waveKills)} to clear`;
+        const pack = [
+          `<div class="inventory-row"><div class="item-icon">🪵</div><div class="item-info"><strong>Old walking stick</strong><span>${player.damage} damage per swing</span></div><div class="item-level">LV ${state.stickLevel}</div></div>`,
+          ...state.abilities.map((id) => `<div class="inventory-row"><div class="item-icon">${abilityData[id].icon}</div><div class="item-info"><strong>${abilityData[id].name}</strong><span>${abilityData[id].cost} mana · ${abilityData[id].cooldown}s cooldown</span></div><div class="item-level">${id === state.selectedAbility ? "SELECTED" : `<button class="action-btn select-spell" data-spell="${id}" style="padding:4px 5px">SELECT</button>`}</div></div>`),
+          ...(state.armor ? [`<div class="inventory-row"><div class="item-icon">🛡</div><div class="item-info"><strong>Patchwork armor</strong><span>Damage reduced by ${state.armor * 2}</span></div><div class="item-level">×${state.armor}</div></div>`] : []),
+          ...(state.potionCount ? [`<div class="inventory-row"><div class="item-icon">♥</div><div class="item-info"><strong>Healing tonic</strong><span>Press E to restore 45 health</span></div><div class="item-level">×${state.potionCount}</div></div>`] : [])
+        ];
+        $("inventory").innerHTML = pack.join("");
+        $("pack-count").textContent = `${1 + state.abilities.length + (state.armor ? 1 : 0) + (state.potionCount ? 1 : 0)} ITEMS`;
+        $("inventory").querySelectorAll("[data-spell]").forEach((button) => button.addEventListener("click", () => {
+          state.selectedAbility = button.dataset.spell; updateUI(); toast(`${abilityData[state.selectedAbility].name} attuned.`);
+        }));
+      }
+
+      function frame(now) {
+        if (!state.last) state.last = now;
+        const dt = Math.min((now - state.last) / 1000, .05);
+        state.last = now;
+        update(dt);
+        drawWorld();
+        requestAnimationFrame(frame);
+      }
+
+      document.addEventListener("keydown", (e) => {
+        if ([" ", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) e.preventDefault();
+        if (e.repeat && (e.key === " " || e.key.toLowerCase() === "e" || e.key.toLowerCase() === "q")) return;
+        state.keys[e.key === "Shift" ? "Shift" : e.key.length === 1 ? e.key.toLowerCase() : e.key] = true;
+        if (e.key === " ") attack();
+        if (e.key.toLowerCase() === "q") castAbility();
+        if (e.key.toLowerCase() === "e") {
+          if (state.potionCount > 0 && player.hp < player.maxHp - 2) {
+            player.hp = Math.min(player.maxHp, player.hp + 45); state.potionCount--; toast("Healing tonic used."); updateUI();
+          } else interact();
+        }
+      });
+      document.addEventListener("keyup", (e) => { state.keys[e.key === "Shift" ? "Shift" : e.key.length === 1 ? e.key.toLowerCase() : e.key] = false; });
+      window.addEventListener("blur", () => { state.keys = {}; });
+      canvas.addEventListener("pointerdown", (e) => {
+        const rect = canvas.getBoundingClientRect();
+        const x = (e.clientX - rect.left) / rect.width * W, y = (e.clientY - rect.top) / rect.height * H;
+        const angle = Math.atan2(y - player.y, x - player.x);
+        player.facing = Math.cos(angle) < 0 ? -1 : 1;
+        attack();
+      });
+      $("cast-button").addEventListener("click", castAbility);
+      $("shop-open").addEventListener("click", openShop);
+      $("craft-open").addEventListener("click", openCraft);
+
+      // The scout points out the king's marker: stand beside the tent and press E.
+      $("scene-caption").textContent = "The king's map ends here. Your story doesn't.";
+      spawnWave();
+      updateUI();
+      requestAnimationFrame(frame);
+    })();
+  </script>
+</body>
+</html>
